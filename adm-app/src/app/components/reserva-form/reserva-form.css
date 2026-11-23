@@ -412,6 +412,14 @@
   gap: 0.35rem;
 }
 
+.rf-hint--danger {
+  color: #dc2626;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
 .rf-error {
   font-size: 0.72rem;
   color: #dc2626;

@@ -5,7 +5,7 @@ import { Subscription, forkJoin } from 'rxjs';
 import Swal from 'sweetalert2';
 import type { User } from '@supabase/supabase-js';
 import { AuthService } from '../../core/services/auth.service';
-import { ServiciosExternosService } from '../../services/servicios-externos.service';
+import { ServiciosExternosService, esFechaVencida } from '../../services/servicios-externos.service';
 import { EvaluacionService, PropuestaEvaluada } from '../../services/evaluacion.service';
 import {
   CategoriaServicio,
@@ -127,6 +127,17 @@ export class AdminComponent implements OnInit, OnDestroy {
 
   evaluacionFecha(propuestaId: string): string | null {
     return this.evaluaciones.find((e) => e.propuesta_id === propuestaId)?.fecha_evaluacion ?? null;
+  }
+
+  esVencida(fecha?: string | null): boolean {
+    return esFechaVencida(fecha);
+  }
+
+  estadoLicitacion(s?: SolicitudCotizacion): string {
+    if (!s) return 'En evaluación';
+    if (s.estado === 'cerrada') return 'Cerrada';
+    if (this.esVencida(s.fecha_limite)) return 'Plazo Vencido';
+    return this.etiquetaEstadoSolicitud(s.estado);
   }
 
   etiquetaEstadoSolicitud(estado: string): string {

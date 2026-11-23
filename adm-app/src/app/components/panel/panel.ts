@@ -105,7 +105,7 @@ export class PanelComponent implements OnInit, OnDestroy {
   }
 
   get totalAbiertas(): number {
-    return this.solicitudes.filter((s) => s?.estado === 'abierta').length;
+    return this.solicitudes.filter((s) => s?.estado === 'abierta' && !esFechaVencida(s.fecha_limite)).length;
   }
 
   get totalEnEvaluacion(): number {

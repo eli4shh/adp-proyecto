@@ -17,7 +17,7 @@ export const routes: Routes = [
     path: 'bandeja',
     component: PanelComponent,
     canActivate: [authGuard],
-    data: { titulo: 'Bandeja de Cotizaciones' }
+    data: { titulo: 'Bandeja de Licitaciones' }
   },
   {
     path: 'evaluacion',

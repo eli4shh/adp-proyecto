@@ -32,6 +32,17 @@
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
+.gm-brand-icon {
+  width: 32px;
+  height: 32px;
+  background: #2563eb;
+  border-radius: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
 .gm-sidebar__logo {
   width: 32px;
   height: 32px;
@@ -39,11 +50,13 @@
   flex-shrink: 0;
 }
 
+.gm-brand-text,
 .gm-sidebar__brand-text {
   display: flex;
   flex-direction: column;
 }
 
+.gm-brand-name,
 .gm-sidebar__hotel {
   font-weight: 700;
   font-size: 0.88rem;
@@ -51,6 +64,7 @@
   letter-spacing: -0.01em;
 }
 
+.gm-brand-sub,
 .gm-sidebar__dept {
   font-size: 0.68rem;
   color: #94a3b8;
@@ -298,6 +312,12 @@
   color: #475569;
 }
 
+.ea-breadcrumb__badge--vencida {
+  background-color: #fef2f2;
+  color: #dc2626;
+  border: 1px solid #fee2e2;
+}
+
 .ea-dot {
   width: 6px;
   height: 6px;
@@ -514,6 +534,8 @@
 .ea-stat-card__icon--green { background-color: #f0fdf4; color: #16a34a; }
 .ea-stat-card__icon--amber { background-color: #fffbeb; color: #d97706; }
 .ea-stat-card__icon--purple { background-color: #f5f3ff; color: #7c3aed; }
+.ea-stat-card__icon--red { background-color: #fef2f2; color: #dc2626; }
+.ea-stat-card__sub--red { color: #dc2626; font-weight: 600; }
 
 .ea-stat-card__body {
   display: flex;
