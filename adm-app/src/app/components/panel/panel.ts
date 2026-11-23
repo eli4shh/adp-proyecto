@@ -5,7 +5,7 @@ import { Subscription, forkJoin } from 'rxjs';
 import Swal from 'sweetalert2';
 import type { User } from '@supabase/supabase-js';
 import { AuthService } from '../../core/services/auth.service';
-import { ServiciosExternosService } from '../../services/servicios-externos.service';
+import { ServiciosExternosService, esFechaVencida } from '../../services/servicios-externos.service';
 import { EvaluacionService, PropuestaEvaluada } from '../../services/evaluacion.service';
 import {
   CategoriaServicio,
@@ -500,8 +500,112 @@ export class PanelComponent implements OnInit, OnDestroy {
     });
   }
 
+  esVencida(fecha: string | null | undefined): boolean {
+    return esFechaVencida(fecha);
+  }
+
+  abrirModalAplazar(sol: SolicitudCotizacion) {
+    if (sol.estado === 'cerrada') {
+      Swal.fire({
+        icon: 'warning',
+        title: 'Licitación Cerrada',
+        text: 'Las licitaciones que ya han sido cerradas o adjudicadas no pueden ser aplazadas ni reabiertas.'
+      });
+      return;
+    }
+
+    const manana = new Date();
+    manana.setDate(manana.getDate() + 1);
+    const minFecha = `${manana.getFullYear()}-${String(manana.getMonth() + 1).padStart(2, '0')}-${String(manana.getDate()).padStart(2, '0')}`;
+
+    const sugerida = new Date();
+    sugerida.setDate(sugerida.getDate() + 7);
+    const sugeridaStr = `${sugerida.getFullYear()}-${String(sugerida.getMonth() + 1).padStart(2, '0')}-${String(sugerida.getDate()).padStart(2, '0')}`;
+
+    Swal.fire({
+      title: 'Aplazar Plazo de Licitación',
+      html: `
+        <div style="text-align: left; font-size: 0.95rem; color: #334155;">
+          <p style="margin-bottom: 8px;"><strong>Convocatoria:</strong> ${sol.titulo}</p>
+          <p style="margin-bottom: 12px; color: #64748b;">
+            <strong>Fecha límite actual:</strong> <span style="font-family: monospace; font-weight: 600;">${sol.fecha_limite || 'Sin fecha'}</span>
+          </p>
+          <label for="swal-nueva-fecha" style="display:block; font-weight:600; margin-bottom:6px; color:#1e293b;">
+            Nueva Fecha Límite:
+          </label>
+          <input type="date" id="swal-nueva-fecha" class="swal2-input" min="${minFecha}" value="${sugeridaStr}" style="margin: 0; width: 100%; box-sizing: border-box;">
+          <div style="display: flex; align-items: flex-start; gap: 8px; margin-top: 12px; padding: 10px 12px; background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; font-size: 0.82rem; color: #475569; line-height: 1.45;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; margin-top: 2px;">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="12" y1="16" x2="12" y2="12"></line>
+              <line x1="12" y1="8" x2="12.01" y2="8"></line>
+            </svg>
+            <div>
+              Al aplazar, la convocatoria se reactivará como <strong>Abierta</strong> para aceptar propuestas hasta la nueva fecha. Las postulaciones recibidas previamente se mantienen intactas.
+            </div>
+          </div>
+        </div>
+      `,
+      showCancelButton: true,
+      confirmButtonText: 'Guardar y Reactivar',
+      cancelButtonText: 'Cancelar',
+      confirmButtonColor: '#2563eb',
+      preConfirm: () => {
+        const input = document.getElementById('swal-nueva-fecha') as HTMLInputElement;
+        const val = input?.value;
+        if (!val) {
+          Swal.showValidationMessage('Debe seleccionar una nueva fecha límite.');
+          return false;
+        }
+        const hoy = new Date();
+        const hoyStr = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
+        if (val <= hoyStr) {
+          Swal.showValidationMessage('La nueva fecha límite debe ser posterior a la fecha actual.');
+          return false;
+        }
+        return val;
+      }
+    }).then((res) => {
+      if (res.isConfirmed && res.value) {
+        this.servicios.aplazarLicitacion(sol.id, res.value).subscribe({
+          next: () => {
+            sol.fecha_limite = res.value;
+            sol.estado = 'abierta';
+            Swal.fire({
+              icon: 'success',
+              title: 'Licitación aplazada',
+              text: `La convocatoria "${sol.titulo}" ha sido reactivada hasta el ${res.value}.`,
+              timer: 2000,
+              showConfirmButton: false
+            });
+          },
+          error: () => {
+            Swal.fire('Error', 'No se pudo aplazar la licitación en el servidor.', 'error');
+          }
+        });
+      }
+    });
+  }
+
   reanudarPostulaciones(sol: SolicitudCotizacion) {
     if (sol.estado === 'cerrada') return;
+
+    if (this.esVencida(sol.fecha_limite)) {
+      Swal.fire({
+        icon: 'warning',
+        title: 'Fecha Límite Vencida',
+        text: `La fecha límite (${sol.fecha_limite}) ya expiró. Para volver a recibir propuestas debe aplazar la convocatoria con una nueva fecha futura.`,
+        confirmButtonText: 'Aplazar con nueva fecha',
+        showCancelButton: true,
+        cancelButtonText: 'Cancelar',
+        confirmButtonColor: '#2563eb'
+      }).then((r) => {
+        if (r.isConfirmed) {
+          this.abrirModalAplazar(sol);
+        }
+      });
+      return;
+    }
 
     Swal.fire({
       title: '¿Reanudar postulaciones?',

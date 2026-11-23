@@ -485,6 +485,81 @@
   color: #2563eb;
 }
 
+.rf-vigencia-badge--vencida {
+  color: #dc2626;
+  font-weight: 700;
+}
+
+.rf-dot-red {
+  width: 7px;
+  height: 7px;
+  background-color: #dc2626;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.rf-ficha--vencida {
+  border-color: #fecaca !important;
+  background-color: #fffaf9 !important;
+}
+
+.rf-ficha__val--vencida {
+  color: #dc2626 !important;
+  font-weight: 700;
+}
+
+.rf-tag-vencida {
+  color: #dc2626;
+  font-weight: 700;
+  font-size: 0.75rem;
+}
+
+.rf-status--vencida {
+  color: #dc2626 !important;
+  font-weight: 700;
+}
+
+.rf-alerta-vencida {
+  margin-top: 1.1rem;
+  padding: 0.9rem 1.1rem;
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+}
+
+.rf-alerta-vencida__content strong {
+  display: block;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #b91c1c;
+  margin-bottom: 0.25rem;
+}
+
+.rf-alerta-vencida__content p {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: #7f1d1d;
+}
+
+.rf-select--vencida {
+  border-color: #fca5a5 !important;
+  background-color: #fffaf9 !important;
+}
+
+.rf-vencida-inline-notice {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.45rem;
+  font-size: 0.78rem;
+  color: #dc2626;
+  font-weight: 600;
+}
+
 .rf-ficha__grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);

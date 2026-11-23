@@ -56,6 +56,19 @@ const ORDEN_MACRO_CATEGORIAS = [
   'c0000000-0000-4000-8000-000000000002'
 ];
 
+/**
+ * Determina dinámicamente si una fecha límite (YYYY-MM-DD) ya ha vencido
+ * en comparación con la fecha actual del sistema.
+ */
+export function esFechaVencida(fecha: string | null | undefined): boolean {
+  if (!fecha) return false;
+  const f = fecha.trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(f)) return false;
+  const hoy = new Date();
+  const hoyStr = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
+  return f < hoyStr;
+}
+
 @Injectable({ providedIn: 'root' })
 export class ServiciosExternosService {
   private readonly supabaseService = inject(SupabaseService);
@@ -63,6 +76,10 @@ export class ServiciosExternosService {
   private readonly solicitudesAbiertasSubject = new Subject<SolicitudCotizacion[]>();
   private categoriasCache$: Observable<CategoriaServicio[]> | null = null;
   private solicitudesCache$: Observable<SolicitudCotizacion[]> | null = null;
+
+  // Almacenamiento volátil en memoria para ejecución de pruebas unitarias / mock sin Supabase
+  private solicitudesMemoria: SolicitudCotizacion[] = [];
+  private propuestasMemoria: PropuestaCotizacion[] = [];
 
   constructor() {
     const cliente = this.supabaseService.getClient();
@@ -129,44 +146,6 @@ export class ServiciosExternosService {
     );
   }
 
-  private readonly STORAGE_SOLICITUDES_KEY = 'gm_solicitudes_locales_v1';
-
-  obtenerSolicitudesDeStorage(): SolicitudCotizacion[] {
-    try {
-      if (typeof window === 'undefined' || !window.localStorage) return [];
-      const raw = localStorage.getItem(this.STORAGE_SOLICITUDES_KEY);
-      if (!raw) return [];
-      const list = JSON.parse(raw);
-      if (!Array.isArray(list)) return [];
-      const validas = list.filter(
-        (s): s is SolicitudCotizacion =>
-          !!s &&
-          typeof s === 'object' &&
-          typeof s.id === 'string' &&
-          s.id.trim().length > 0 &&
-          typeof s.titulo === 'string' &&
-          s.titulo.trim().length > 0
-      );
-      if (validas.length !== list.length) {
-        localStorage.setItem(this.STORAGE_SOLICITUDES_KEY, JSON.stringify(validas));
-      }
-      return validas;
-    } catch {
-      return [];
-    }
-  }
-
-  guardarSolicitudEnStorage(s: SolicitudCotizacion): void {
-    try {
-      if (!s || !s.id || !s.titulo) return;
-      if (typeof window === 'undefined' || !window.localStorage) return;
-      const list = this.obtenerSolicitudesDeStorage();
-      const filtradas = list.filter((item) => item.id !== s.id);
-      filtradas.unshift(s);
-      localStorage.setItem(this.STORAGE_SOLICITUDES_KEY, JSON.stringify(filtradas));
-    } catch {}
-  }
-
   private normalizarSolicitud(s: SolicitudCotizacion): SolicitudCotizacion {
     if (!s) return s;
     if (s.categoria && MACRO_CATEGORIAS_CATALOGO[s.categoria.id]) {
@@ -187,7 +166,7 @@ export class ServiciosExternosService {
   private obtenerSolicitudesCache(): Observable<SolicitudCotizacion[]> {
     if (!this.solicitudesCache$) {
       if (!this.supabase) {
-        this.solicitudesCache$ = of(this.obtenerSolicitudesDeStorage().map((s) => this.normalizarSolicitud(s))).pipe(shareReplay(1));
+        this.solicitudesCache$ = of(this.solicitudesMemoria.map((s) => this.normalizarSolicitud(s))).pipe(shareReplay(1));
       } else {
         this.solicitudesCache$ = from(
           this.supabase
@@ -197,10 +176,9 @@ export class ServiciosExternosService {
         ).pipe(
           map((res) => {
             const datos = this.extraerDatos<SolicitudCotizacion>(res);
-            const validas = datos.filter((s) => !!s && !!s.id && !!s.titulo).map((s) => this.normalizarSolicitud(s));
-            return validas.length > 0 ? validas : this.obtenerSolicitudesDeStorage().map((s) => this.normalizarSolicitud(s));
+            return datos.filter((s) => !!s && !!s.id && !!s.titulo).map((s) => this.normalizarSolicitud(s));
           }),
-          catchError(() => of(this.obtenerSolicitudesDeStorage().map((s) => this.normalizarSolicitud(s)))),
+          catchError(() => of([])),
           shareReplay(1)
         );
       }
@@ -215,8 +193,6 @@ export class ServiciosExternosService {
     return okEstado && okCategoria;
   }
 
-  private readonly STORAGE_PROPUESTAS_KEY = 'gm_propuestas_locales_v1';
-
   private getProveedorKey(p: PropuestaCotizacion): string {
     const ruc = p.proveedor?.ruc?.trim();
     if (ruc) return ruc;
@@ -227,9 +203,6 @@ export class ServiciosExternosService {
 
   /**
    * Garantiza que cada proveedor tenga exactamente UNA propuesta por licitación.
-   * Si existen múltiples propuestas históricas o de prueba:
-   * 1. Prioriza la que esté marcada como 'seleccionada' (adjudicada).
-   * 2. De lo contrario, conserva la propuesta original (la primera registrada).
    */
   private deduplicarPropuestas(propuestas: PropuestaCotizacion[]): PropuestaCotizacion[] {
     const map = new Map<string, PropuestaCotizacion>();
@@ -240,84 +213,9 @@ export class ServiciosExternosService {
       if (!existente) {
         map.set(key, p);
       } else {
-        // Si la que estamos evaluando es la adjudicada/seleccionada, tiene máxima prioridad
         if (p.estado === 'seleccionada' && existente.estado !== 'seleccionada') {
           map.set(key, p);
         }
-      }
-    });
-
-    return Array.from(map.values());
-  }
-
-  private obtenerPropuestasDeStorage(solicitudId?: string): PropuestaCotizacion[] {
-    try {
-      if (typeof window === 'undefined' || !window.localStorage) return [];
-      const raw = localStorage.getItem(this.STORAGE_PROPUESTAS_KEY);
-      if (!raw) return [];
-      const list = JSON.parse(raw) as PropuestaCotizacion[];
-      if (!Array.isArray(list)) return [];
-      // Filtra y depura automáticamente propuestas basura sin archivo PDF
-      const validas = list.filter(
-        (p): p is PropuestaCotizacion =>
-          !!p &&
-          typeof p === 'object' &&
-          typeof p.id === 'string' &&
-          p.id.trim().length > 0 &&
-          typeof p.solicitud_id === 'string' &&
-          p.solicitud_id.trim().length > 0 &&
-          typeof p.archivo_url === 'string' &&
-          p.archivo_url.trim().length > 0
-      );
-
-      // Deduplica eliminando cualquier duplicado previo del mismo proveedor en la misma licitación
-      const deduplicadas = this.deduplicarPropuestas(validas);
-      if (deduplicadas.length !== list.length) {
-        localStorage.setItem(this.STORAGE_PROPUESTAS_KEY, JSON.stringify(deduplicadas));
-      }
-
-      if (!solicitudId) return deduplicadas;
-      return deduplicadas.filter((p) => p.solicitud_id === solicitudId);
-    } catch {
-      return [];
-    }
-  }
-
-  private guardarEnStorage(propuesta: PropuestaCotizacion) {
-    try {
-      if (!propuesta || !propuesta.id || !propuesta.solicitud_id) return;
-      if (typeof window === 'undefined' || !window.localStorage) return;
-      const list = this.obtenerPropuestasDeStorage();
-      const provKey = this.getProveedorKey(propuesta);
-
-      // Si este proveedor ya tiene una propuesta en esta licitación, la reemplazamos
-      const filtradas = list.filter((p) => {
-        if (p.solicitud_id === propuesta.solicitud_id && this.getProveedorKey(p) === provKey) {
-          return false;
-        }
-        return p.id !== propuesta.id;
-      });
-      filtradas.unshift(propuesta);
-      const limpias = this.deduplicarPropuestas(filtradas);
-      localStorage.setItem(this.STORAGE_PROPUESTAS_KEY, JSON.stringify(limpias));
-    } catch {}
-  }
-
-  private combinarPropuestas(locales: PropuestaCotizacion[], base: PropuestaCotizacion[]): PropuestaCotizacion[] {
-    const map = new Map<string, PropuestaCotizacion>();
-
-    // 1. Insertamos las propuestas base
-    base.forEach((p) => {
-      const key = `${p.solicitud_id}_${this.getProveedorKey(p)}`;
-      map.set(key, p);
-    });
-
-    // 2. Sobreponemos las propuestas locales evitando duplicados del mismo proveedor en la misma licitación
-    locales.forEach((p) => {
-      const key = `${p.solicitud_id}_${this.getProveedorKey(p)}`;
-      const existente = map.get(key);
-      if (!existente || p.estado === 'seleccionada' || existente.estado !== 'seleccionada') {
-        map.set(key, p);
       }
     });
 
@@ -338,8 +236,12 @@ export class ServiciosExternosService {
     };
 
     if (!this.supabase) {
+      const idx = this.solicitudesMemoria.findIndex((s) => s.id === solicitudId);
+      if (idx >= 0) {
+        this.solicitudesMemoria[idx] = { ...this.solicitudesMemoria[idx], estado: nuevoEstado };
+      }
       this.refrescarCatalogoSolicitudesAbiertas();
-      return of(fallback);
+      return of(idx >= 0 ? this.solicitudesMemoria[idx] : fallback);
     }
 
     return from(
@@ -363,9 +265,62 @@ export class ServiciosExternosService {
     );
   }
 
+  aplazarLicitacion(solicitudId: string, nuevaFechaLimite: string): Observable<SolicitudCotizacion> {
+    this.solicitudesCache$ = null;
+    const fallback: SolicitudCotizacion = {
+      id: solicitudId,
+      titulo: 'Licitación',
+      categoria_id: '',
+      descripcion: null,
+      presupuesto_referencial: 0,
+      fecha_limite: nuevaFechaLimite,
+      estado: 'abierta',
+      created_at: new Date().toISOString()
+    };
+
+    if (!this.supabase) {
+      const idx = this.solicitudesMemoria.findIndex((s) => s.id === solicitudId);
+      if (idx >= 0) {
+        this.solicitudesMemoria[idx] = {
+          ...this.solicitudesMemoria[idx],
+          fecha_limite: nuevaFechaLimite,
+          estado: 'abierta'
+        };
+      }
+      this.refrescarCatalogoSolicitudesAbiertas();
+      return of(idx >= 0 ? this.solicitudesMemoria[idx] : fallback);
+    }
+
+    return from(
+      this.supabase
+        .from('solicitudes_cotizacion')
+        .update({
+          fecha_limite: nuevaFechaLimite,
+          estado: 'abierta'
+        })
+        .eq('id', solicitudId)
+        .select('*, categoria:categorias_servicio(*)')
+        .single()
+        .then((res: RespuestaSupabase) => {
+          if (res.error) throw res.error;
+          return this.normalizarSolicitud(res.data as SolicitudCotizacion);
+        })
+    ).pipe(
+      tap(() => this.refrescarCatalogoSolicitudesAbiertas()),
+      catchError((err) => {
+        console.warn('Error al aplazar licitación en Supabase:', err);
+        this.refrescarCatalogoSolicitudesAbiertas();
+        return of(fallback);
+      })
+    );
+  }
+
   listarPropuestas(solicitudId?: string): Observable<PropuestaCotizacion[]> {
     if (!this.supabase) {
-      return of(this.obtenerPropuestasDeStorage(solicitudId));
+      const list = solicitudId
+        ? this.propuestasMemoria.filter((p) => p.solicitud_id === solicitudId)
+        : this.propuestasMemoria;
+      return of(this.deduplicarPropuestas(list));
     }
 
     let query = this.supabase.from('propuestas_cotizacion').select('*, proveedor:proveedores(*)');
@@ -373,14 +328,10 @@ export class ServiciosExternosService {
 
     return from(query.order('created_at', { ascending: false })).pipe(
       map((res) => {
-        const remotas = this.extraerDatos<PropuestaCotizacion>(res).filter(
-          (p) => !!p.archivo_url && p.archivo_url.trim().length > 0
-        );
-        const locales = this.obtenerPropuestasDeStorage(solicitudId);
-        const todas = remotas.length > 0 ? this.combinarPropuestas(locales, remotas) : locales;
-        return this.deduplicarPropuestas(todas);
+        const remotas = this.extraerDatos<PropuestaCotizacion>(res);
+        return this.deduplicarPropuestas(remotas);
       }),
-      catchError(() => of(this.obtenerPropuestasDeStorage(solicitudId)))
+      catchError(() => of([]))
     );
   }
 
@@ -449,7 +400,7 @@ export class ServiciosExternosService {
       created_at: new Date().toISOString()
     };
 
-    this.guardarSolicitudEnStorage(localNueva);
+    this.solicitudesMemoria.unshift(localNueva);
 
     if (!this.supabase) {
       this.solicitudesCache$ = null;
@@ -477,12 +428,11 @@ export class ServiciosExternosService {
         .then((res: RespuestaSupabase) => {
           if (res.error) throw res.error;
           const creada = this.normalizarSolicitud(res.data as SolicitudCotizacion);
-          this.guardarSolicitudEnStorage(creada);
           return creada;
         })
     ).pipe(
       catchError((err) => {
-        console.warn('Licitación registrada en caché local (RLS o fuera de línea):', err);
+        console.warn('Licitación registrada en memoria (RLS o fuera de línea):', err);
         return of(localNueva);
       }),
       tap(() => {
@@ -531,7 +481,7 @@ export class ServiciosExternosService {
     };
 
     if (!this.supabase) {
-      this.guardarEnStorage(fallbackProp);
+      this.propuestasMemoria.unshift(fallbackProp);
       return of({ proveedor: fallbackProv, propuesta: fallbackProp });
     }
 
@@ -575,13 +525,12 @@ export class ServiciosExternosService {
             console.warn('Advertencia en inserción en Supabase:', insertErr);
           }
 
-          this.guardarEnStorage(propuestaGuardada);
           return { proveedor, propuesta: propuestaGuardada };
         })
     ).pipe(
       catchError((err) => {
         console.warn('Postulación procesada en respaldo local:', err);
-        this.guardarEnStorage(fallbackProp);
+        this.propuestasMemoria.unshift(fallbackProp);
         return of({ proveedor: fallbackProv, propuesta: fallbackProp });
       })
     );
@@ -600,27 +549,6 @@ export class ServiciosExternosService {
       map((res) => this.extraerDatos<EvaluacionCriterios>(res)),
       catchError(() => of([]))
     );
-  }
-
-  actualizarEstadosEnStorage(solicitudId: string, ganadoraPropuestaId: string): void {
-    const locales = this.obtenerPropuestasDeStorage();
-    const actualizadas = locales.map((p) => {
-      if (p.solicitud_id === solicitudId) {
-        const nuevoEstado: EstadoPropuesta = p.id === ganadoraPropuestaId ? 'seleccionada' : 'rechazada';
-        return {
-          ...p,
-          estado: nuevoEstado
-        };
-      }
-      return p;
-    });
-    try {
-      if (typeof window !== 'undefined' && window.localStorage) {
-        window.localStorage.setItem(this.STORAGE_PROPUESTAS_KEY, JSON.stringify(actualizadas));
-      }
-    } catch {
-      // Ignorar si localStorage no está disponible
-    }
   }
 
   adjudicarContrato(datos: DatosContrato): Observable<Contrato> {
@@ -667,9 +595,6 @@ export class ServiciosExternosService {
               } catch (e) {
                 console.warn('No se pudo marcar propuestas restantes como rechazadas:', e);
               }
-
-              // Sincronizar en localStorage
-              this.actualizarEstadosEnStorage(propuesta.solicitud_id, datos.propuesta_id);
 
               return propuesta;
             });

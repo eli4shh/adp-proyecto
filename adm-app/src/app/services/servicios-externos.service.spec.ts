@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { ServiciosExternosService } from './servicios-externos.service';
+import { ServiciosExternosService, esFechaVencida } from './servicios-externos.service';
 import { SupabaseService } from '../core/services/supabase.service';
 import { SolicitudCotizacion } from '../interfaces/servicios-externos';
 
@@ -21,6 +21,60 @@ describe('ServiciosExternosService — crearSolicitud (modo mock)', () => {
       ]
     });
     service = TestBed.inject(ServiciosExternosService);
+  });
+
+  it('detecta correctamente si una fecha límite está vencida', () => {
+    const ayer = new Date();
+    ayer.setDate(ayer.getDate() - 1);
+    const yAyer = ayer.getFullYear();
+    const mAyer = String(ayer.getMonth() + 1).padStart(2, '0');
+    const dAyer = String(ayer.getDate()).padStart(2, '0');
+    const ayerStr = `${yAyer}-${mAyer}-${dAyer}`;
+
+    const manana = new Date();
+    manana.setDate(manana.getDate() + 1);
+    const yMan = manana.getFullYear();
+    const mMan = String(manana.getMonth() + 1).padStart(2, '0');
+    const dMan = String(manana.getDate()).padStart(2, '0');
+    const mananaStr = `${yMan}-${mMan}-${dMan}`;
+
+    const hoy = new Date();
+    const yHoy = hoy.getFullYear();
+    const mHoy = String(hoy.getMonth() + 1).padStart(2, '0');
+    const dHoy = String(hoy.getDate()).padStart(2, '0');
+    const hoyStr = `${yHoy}-${mHoy}-${dHoy}`;
+
+    expect(esFechaVencida(ayerStr)).toBe(true);
+    expect(esFechaVencida(mananaStr)).toBe(false);
+    expect(esFechaVencida(hoyStr)).toBe(false);
+    expect(esFechaVencida('2020-01-01')).toBe(true);
+    expect(esFechaVencida('2099-12-31')).toBe(false);
+    expect(esFechaVencida(null)).toBe(false);
+    expect(esFechaVencida('')).toBe(false);
+  });
+
+  it('permite aplazar la licitación actualizando la fecha y reactivando a abierta', () => {
+    let creada: SolicitudCotizacion | undefined;
+    service
+      .crearSolicitud({
+        titulo: 'Licitación para aplazar',
+        categoria_id: 'c0000000-0000-4000-8000-000000000001',
+        descripcion: 'Prueba de aplazamiento',
+        presupuesto_referencial: 15000,
+        fecha_limite: '2026-11-19'
+      })
+      .subscribe((s) => (creada = s));
+
+    expect(creada).toBeDefined();
+
+    let aplazada: SolicitudCotizacion | undefined;
+    service.aplazarLicitacion(creada!.id, '2026-12-01').subscribe((res) => {
+      aplazada = res;
+    });
+
+    expect(aplazada).toBeDefined();
+    expect(aplazada!.fecha_limite).toBe('2026-12-01');
+    expect(aplazada!.estado).toBe('abierta');
   });
 
   it('publica una licitación en abierta y la emite en el catálogo reactivo', () => {

@@ -737,6 +737,39 @@
   color: #065f46;
 }
 
+.bq-btn-state--postpone {
+  background-color: #eff6ff;
+  color: #1d4ed8;
+  border-color: #bfdbfe;
+}
+
+.bq-btn-state--postpone:hover {
+  background-color: #dbeafe;
+  color: #1e40af;
+}
+
+.bq-status-badge--vencida {
+  background-color: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+
+.bq-status-dot--vencida {
+  background-color: #ef4444 !important;
+}
+
+.bq-fecha-vencida {
+  color: #dc2626 !important;
+  font-weight: 700;
+}
+
+.bq-tag-vencida {
+  color: #dc2626;
+  font-weight: 700;
+  font-size: 0.72rem;
+  margin-left: 0.35rem;
+}
+
 .bq-provider-name {
   color: #0f172a;
   font-size: 0.85rem;

@@ -81,12 +81,20 @@
               LICITACIÓN ACTIVA REQUERIDA <span class="rf-required">*</span>
             </label>
             <div class="rf-select-wrap">
-              <select id="solicitud_id" formControlName="solicitud_id" class="rf-select">
+              <select id="solicitud_id" formControlName="solicitud_id" class="rf-select" [class.rf-select--vencida]="esLicitacionVencida">
                 <option value="">— Selecciona una licitación activa —</option>
                 <option *ngFor="let s of solicitudes" [value]="s.id">
                   {{ formatoTituloSolicitud(s) }}
                 </option>
               </select>
+            </div>
+            <div *ngIf="esLicitacionVencida" class="rf-vencida-inline-notice">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+                <line x1="12" y1="9" x2="12" y2="13"/>
+                <line x1="12" y1="17" x2="12.01" y2="17"/>
+              </svg>
+              <span>Convocatoria con plazo límite vencido. No admite nuevas postulaciones.</span>
             </div>
             <span class="rf-error" *ngIf="f['solicitud_id'].invalid && f['solicitud_id'].touched">
               Debe seleccionar una licitación a la cual postular.
@@ -94,7 +102,7 @@
           </div>
 
           <!-- FICHA TÉCNICA RESUMIDA (SOLICITUD SELECCIONADA) -->
-          <div class="rf-ficha" *ngIf="solicitudSeleccionada">
+          <div class="rf-ficha" *ngIf="solicitudSeleccionada" [class.rf-ficha--vencida]="esLicitacionVencida">
             <div class="rf-ficha__top">
               <div class="rf-ficha__title">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -102,9 +110,13 @@
                 </svg>
                 Ficha Técnica Resumida de la Licitación
               </div>
-              <span class="rf-vigencia-badge">
+              <span *ngIf="!esLicitacionVencida" class="rf-vigencia-badge">
                 <span class="rf-dot-blue"></span>
                 Vigencia Activa
+              </span>
+              <span *ngIf="esLicitacionVencida" class="rf-vigencia-badge rf-vigencia-badge--vencida">
+                <span class="rf-dot-red"></span>
+                Plazo Vencido
               </span>
             </div>
 
@@ -123,8 +135,9 @@
               </div>
               <div class="rf-ficha__col">
                 <span class="rf-ficha__label">FECHA LÍMITE</span>
-                <span class="rf-ficha__val rf-mono">
+                <span class="rf-ficha__val rf-mono" [class.rf-ficha__val--vencida]="esLicitacionVencida">
                   {{ solicitudSeleccionada.fecha_limite || '28 Mar 2025 · 18:00' }}
+                  <small *ngIf="esLicitacionVencida" class="rf-tag-vencida"> (Expirada)</small>
                 </span>
               </div>
               <div class="rf-ficha__col">
@@ -136,10 +149,28 @@
               </div>
               <div class="rf-ficha__col">
                 <span class="rf-ficha__label">ESTADO PROCESO</span>
-                <span class="rf-ficha__val rf-ficha__val--status">
+                <span *ngIf="!esLicitacionVencida" class="rf-ficha__val rf-ficha__val--status">
                   <span class="rf-dot-green"></span>
                   Convocatoria Abierta
                 </span>
+                <span *ngIf="esLicitacionVencida" class="rf-ficha__val rf-ficha__val--status rf-status--vencida">
+                  <span class="rf-dot-red"></span>
+                  Plazo Culminado
+                </span>
+              </div>
+            </div>
+
+            <!-- Banner informativo cuando la licitación está vencida -->
+            <div class="rf-alerta-vencida" *ngIf="esLicitacionVencida">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+              </svg>
+              <div class="rf-alerta-vencida__content">
+                <strong>Recepción de propuestas cerrada</strong>
+                <p>
+                  El plazo límite para postular a esta convocatoria venció el <b>{{ solicitudSeleccionada.fecha_limite }}</b>.
+                  No se admiten nuevas postulaciones para esta licitación a menos que la administración aplace la fecha límite.
+                </p>
               </div>
             </div>
           </div>
@@ -445,8 +476,8 @@
               <button type="button" class="rf-btn-borrador">
                 Guardar Borrador
               </button>
-              <button type="submit" class="rf-btn-submit" [disabled]="form.invalid || enviando">
-                {{ enviando ? 'Enviando…' : 'Enviar Propuesta Oficial' }}
+              <button type="submit" class="rf-btn-submit" [disabled]="form.invalid || enviando || esLicitacionVencida">
+                {{ esLicitacionVencida ? 'Convocatoria Vencida' : (enviando ? 'Enviando…' : 'Enviar Propuesta Oficial') }}
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                   <line x1="5" y1="12" x2="19" y2="12"/>
                   <polyline points="12 5 19 12 12 19"/>

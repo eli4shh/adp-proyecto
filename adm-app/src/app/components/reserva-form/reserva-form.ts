@@ -4,7 +4,7 @@ import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angula
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription, forkJoin } from 'rxjs';
 import Swal from 'sweetalert2';
-import { ServiciosExternosService } from '../../services/servicios-externos.service';
+import { ServiciosExternosService, esFechaVencida } from '../../services/servicios-externos.service';
 import { SunatService } from '../../services/sunat.service';
 import { CategoriaServicio, SolicitudCotizacion } from '../../interfaces/servicios-externos';
 
@@ -62,6 +62,14 @@ export class ReservaFormComponent implements OnInit, OnDestroy {
   get solicitudSeleccionada(): SolicitudCotizacion | undefined {
     const id = this.form.get('solicitud_id')?.value;
     return this.solicitudes.find((s) => s.id === id);
+  }
+
+  get esLicitacionVencida(): boolean {
+    return esFechaVencida(this.solicitudSeleccionada?.fecha_limite);
+  }
+
+  esVencida(fecha: string | null | undefined): boolean {
+    return esFechaVencida(fecha);
   }
 
   get ahorroProyectado(): number {
@@ -200,12 +208,14 @@ export class ReservaFormComponent implements OnInit, OnDestroy {
 
   formatoTituloSolicitud(s: SolicitudCotizacion): string {
     if (!s) return '';
+    const vencida = esFechaVencida(s.fecha_limite);
+    const prefijo = vencida ? '[PLAZO VENCIDO] ' : '';
     const sedeTexto = s.sede ? ` · ${s.sede.replace('Sede Principal — ', 'Sede ')}` : '';
-    if (s.titulo.startsWith('LIC-')) return `${s.titulo}${sedeTexto}`;
+    if (s.titulo.startsWith('LIC-')) return `${prefijo}${s.titulo}${sedeTexto}`;
     const codigo = s.id.startsWith('a0000000-0000-4000-8000-')
       ? s.id.slice(-3).toUpperCase()
       : s.id.slice(0, 3).toUpperCase();
-    return `LIC-2025-${codigo}: ${s.titulo}${sedeTexto}`;
+    return `${prefijo}LIC-2025-${codigo}: ${s.titulo}${sedeTexto}`;
   }
 
   categoriaNombre(id: string): string {
@@ -271,6 +281,16 @@ export class ReservaFormComponent implements OnInit, OnDestroy {
   }
 
   onSubmit() {
+    if (this.esLicitacionVencida) {
+      Swal.fire({
+        icon: 'error',
+        title: 'Licitación Fuera de Plazo',
+        text: `El plazo de postulación para "${this.solicitudSeleccionada?.titulo}" finalizó el ${this.solicitudSeleccionada?.fecha_limite}. No es posible registrar nuevas propuestas a menos que el comité de compras aplace la fecha límite.`,
+        confirmButtonColor: '#2563eb'
+      });
+      return;
+    }
+
     if (this.form.invalid) {
       Object.values(this.form.controls).forEach((c) => c.markAsTouched());
       Swal.fire('Atención', 'Revisa los campos marcados en rojo e inténtalo de nuevo.', 'warning');
