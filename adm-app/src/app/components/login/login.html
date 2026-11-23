@@ -44,10 +44,6 @@
 
     <!-- TOP BAR — mismo estilo Stitch -->
     <header class="gm-topbar">
-      <div class="gm-topbar__search">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        <input type="text" placeholder="Buscar licitación, proveedor o RUC..." disabled>
-      </div>
       <div class="gm-topbar__right">
         <span class="gm-topbar__tag">Acceso restringido — Inicie sesión para continuar</span>
       </div>
@@ -63,12 +59,6 @@
 
       <!-- Tarjeta del formulario -->
       <form [formGroup]="form" (ngSubmit)="onSubmit()" class="login-card" novalidate>
-
-        <!-- Badge de acceso seguro -->
-        <div class="login-secure-badge">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-          Sesión cifrada · Supabase Auth · JWT
-        </div>
 
         <!-- Alerta de error -->
         <div class="login-error" *ngIf="errorMsg">

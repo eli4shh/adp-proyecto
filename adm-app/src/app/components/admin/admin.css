@@ -181,6 +181,7 @@
   display: flex;
   align-items: center;
   gap: 1.25rem;
+  margin-left: auto;
 }
 
 .gm-topbar__btn {
