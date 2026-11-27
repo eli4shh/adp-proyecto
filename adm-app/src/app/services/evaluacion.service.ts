@@ -2,6 +2,9 @@ import { Injectable, Optional } from '@angular/core';
 import { Subject, Observable } from 'rxjs';
 import { PropuestaCotizacion } from '../interfaces/servicios-externos';
 import { SupabaseService } from '../core/services/supabase.service';
+import type { PesosEvaluacion } from './ahp';
+
+export type { PesosEvaluacion } from './ahp';
 
 /**
  * Algoritmo de evaluación multicriterio ponderado (AHP).
@@ -14,13 +17,6 @@ import { SupabaseService } from '../core/services/supabase.service';
  *
  * Todos los criterios se normalizan a escala 0 – 100.
  */
-
-export interface PesosEvaluacion {
-  costo: number;          /* 0 – 1 */
-  experiencia: number;    /* 0 – 1 */
-  disponibilidad: number; /* 0 – 1 */
-  historico: number;      /* 0 – 1 */
-}
 
 export interface ConfiguracionCategoria {
   id: string;
@@ -123,6 +119,12 @@ export class EvaluacionService {
   private readonly cambioPesosSubject = new Subject<void>();
   readonly cambioPesos$: Observable<void> = this.cambioPesosSubject.asObservable();
 
+  private get clavePesos(): string {
+    return this.supabaseService?.modoDemoLocal
+      ? 'gm_pesos_categorias_ahp_demo_v1'
+      : STORAGE_PESOS_CATEGORIAS_KEY;
+  }
+
   constructor(@Optional() private supabaseService?: SupabaseService) {
     this.cargarPesosDeStorage();
     this.cargarPesosDeSupabase();
@@ -131,7 +133,7 @@ export class EvaluacionService {
   private cargarPesosDeStorage() {
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
-        const raw = localStorage.getItem(STORAGE_PESOS_CATEGORIAS_KEY);
+        const raw = localStorage.getItem(this.clavePesos);
         if (raw) {
           this.pesosCategorias = JSON.parse(raw);
         }
@@ -165,7 +167,7 @@ export class EvaluacionService {
   private guardarPesosEnStorage() {
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
-        localStorage.setItem(STORAGE_PESOS_CATEGORIAS_KEY, JSON.stringify(this.pesosCategorias));
+        localStorage.setItem(this.clavePesos, JSON.stringify(this.pesosCategorias));
       }
     } catch {}
   }
@@ -359,18 +361,24 @@ export class EvaluacionService {
   }
 
   /** Genera el texto técnico de recomendación justificando la opción ganadora. */
-  generarRecomendacion(mejor: PropuestaEvaluada, totalPropuestas: number): string {
+  generarRecomendacion(
+    mejor: PropuestaEvaluada,
+    totalPropuestas: number,
+    pesos: PesosEvaluacion = this.pesosActuales
+  ): string {
     const proveedor = mejor.propuesta.proveedor;
     const nombre = proveedor?.razon_social ?? 'El proveedor';
     const monto = this.formatearMoneda(mejor.propuesta.monto_cotizado);
     const dominantes = mejor.criteriosDominantes.length
       ? `Se destaca claramente en: ${mejor.criteriosDominantes.join(', ')}. `
       : '';
+    const formatoPeso = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 2 });
     return (
       `La propuesta de ${nombre} (S/ ${monto} · entrega en ${mejor.propuesta.tiempo_entrega_dias} días) ` +
       `obtuvo el mayor puntaje ponderado (${mejor.puntajeFinal.toFixed(2)}/100) entre ${totalPropuestas} oferta(s) evaluada(s). ` +
       dominantes +
-      `Ponderación aplicada: Costo 35%, Experiencia 25%, Disponibilidad/Tiempo 20% y Evaluación histórica 20%.`
+      `Ponderación aplicada: Costo ${formatoPeso.format(pesos.costo)}, Experiencia ${formatoPeso.format(pesos.experiencia)}, ` +
+      `Plazo ${formatoPeso.format(pesos.disponibilidad)} e Historial ${formatoPeso.format(pesos.historico)}.`
     );
   }
 

@@ -36,6 +36,15 @@ export class LoginComponent {
     return this.form.controls;
   }
 
+  get modoDemoLocal(): boolean {
+    return this.auth.modoDemoLocal;
+  }
+
+  iniciarDemoLocal(): void {
+    this.auth.iniciarDemoLocal();
+    if (this.auth.tieneSesion) this.router.navigateByUrl(this.destinoTrasLogin);
+  }
+
   get destinoTrasLogin(): string {
     const redirigir = this.ruta.snapshot.queryParamMap.get('redirectTo');
     return redirigir && redirigir.startsWith('/') ? redirigir : '/bandeja';

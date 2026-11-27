@@ -6,7 +6,8 @@ import Swal from 'sweetalert2';
 import type { User } from '@supabase/supabase-js';
 import { AuthService } from '../../core/services/auth.service';
 import { ServiciosExternosService, esFechaVencida } from '../../services/servicios-externos.service';
-import { EvaluacionService, PropuestaEvaluada } from '../../services/evaluacion.service';
+import { EvaluacionService, PesosEvaluacion, PropuestaEvaluada } from '../../services/evaluacion.service';
+import { mostrarCr } from '../../services/ahp';
 import {
   CategoriaServicio,
   Contrato,
@@ -88,6 +89,15 @@ export class AdminComponent implements OnInit, OnDestroy {
     return this.solicitudes.find((s) => s.id === this.solicitudActivaId);
   }
 
+  get pesosSolicitud(): PesosEvaluacion {
+    return this.solicitudActiva?.pesos_ahp ??
+      this.evaluacionService.getPesosDeCategoria(this.solicitudActiva?.categoria_id);
+  }
+
+  get textoCrSolicitud(): string {
+    return mostrarCr(this.solicitudActiva?.pesos_ahp);
+  }
+
   get codigoLicitacion(): string {
     if (!this.solicitudActiva || !this.solicitudActiva.id) return 'LIC-2025-014';
     const titulo = this.solicitudActiva.titulo || '';
@@ -114,7 +124,7 @@ export class AdminComponent implements OnInit, OnDestroy {
 
   get recomendacion(): string {
     if (!this.ganadora || this.resultados.length === 0) return '';
-    return this.evaluacionService.generarRecomendacion(this.ganadora, this.propuestas.length);
+    return this.evaluacionService.generarRecomendacion(this.ganadora, this.propuestas.length, this.pesosSolicitud);
   }
 
   get mejorPuntaje(): number {
@@ -240,14 +250,8 @@ export class AdminComponent implements OnInit, OnDestroy {
   }
 
   private calcularRanking() {
-    const pesos = (this.solicitudActiva?.pesos_ahp && typeof this.solicitudActiva.pesos_ahp === 'object')
-      ? this.solicitudActiva.pesos_ahp
-      : (this.solicitudActiva?.categoria_id
-        ? this.evaluacionService.getPesosDeCategoria(this.solicitudActiva.categoria_id)
-        : this.evaluacionService.getPesos());
-
     this.resultados = this.propuestas.length
-      ? this.evaluacionService.evaluarPropuestas(this.propuestas, pesos)
+      ? this.evaluacionService.evaluarPropuestas(this.propuestas, this.pesosSolicitud)
       : [];
   }
 
@@ -457,7 +461,7 @@ export class AdminComponent implements OnInit, OnDestroy {
             </div>
             <div>
               <span style="font-weight:600;color:#0f172a;">3. Matriz Decisional AHP</span><br>
-              <span style="color:#64748b;font-size:0.78rem;">Algoritmo Saaty v2.4 ejecutado con Consistencia CR &lt; 0.10.</span>
+              <span style="color:#64748b;font-size:0.78rem;">${this.textoCrSolicitud}</span>
             </div>
             <div>
               <span style="font-weight:600;color:#0f172a;">4. Estado del Proceso</span><br>
@@ -491,10 +495,10 @@ export class AdminComponent implements OnInit, OnDestroy {
       'RUC',
       'Monto Ofertado (S/)',
       'Plazo Entrega (Días)',
-      'Puntaje Costo (35%)',
-      'Puntaje Experiencia (25%)',
-      'Puntaje Disponibilidad (20%)',
-      'Puntaje Histórico (20%)',
+      `Puntaje Costo (${(this.pesosSolicitud.costo * 100).toFixed(2)}%)`,
+      `Puntaje Experiencia (${(this.pesosSolicitud.experiencia * 100).toFixed(2)}%)`,
+      `Puntaje Plazo (${(this.pesosSolicitud.disponibilidad * 100).toFixed(2)}%)`,
+      `Puntaje Histórico (${(this.pesosSolicitud.historico * 100).toFixed(2)}%)`,
       'Puntaje Final AHP',
       'Dictamen de Elegibilidad'
     ];
@@ -545,6 +549,7 @@ export class AdminComponent implements OnInit, OnDestroy {
 
     const sol = this.solicitudActiva;
     const gan = this.ganadora;
+    const pesos = this.pesosSolicitud;
     const prov = gan.propuesta.proveedor;
     const fechaHoy = new Date().toLocaleDateString('es-PE', { year: 'numeric', month: 'long', day: 'numeric' });
     const presupuestoRef = Number(sol.presupuesto_referencial || 0).toLocaleString('es-PE', { minimumFractionDigits: 2 });
@@ -719,7 +724,7 @@ export class AdminComponent implements OnInit, OnDestroy {
           <div><strong>Presupuesto Techo:</strong> S/ ${presupuestoRef}</div>
           <div><strong>Oferentes Evaluados:</strong> ${this.resultados.length} postores homologados</div>
           <div><strong>Algoritmo Decisional:</strong> Thomas Saaty AHP v2.4</div>
-          <div><strong>Consistencia Lógica (CR):</strong> 0.04 (Aceptable &lt; 0.10)</div>
+          <div><strong>Consistencia de la matriz:</strong> ${this.textoCrSolicitud}</div>
         </div>
 
         <div class="section-title">2. Proveedor Seleccionado y Adjudicado</div>
@@ -743,10 +748,10 @@ export class AdminComponent implements OnInit, OnDestroy {
               <th>Proveedor</th>
               <th>Oferta (S/)</th>
               <th>Plazo</th>
-              <th>Costo (35%)</th>
-              <th>Exp (25%)</th>
-              <th>Disp (20%)</th>
-              <th>Hist (20%)</th>
+              <th>Costo (${(pesos.costo * 100).toFixed(2)}%)</th>
+              <th>Exp (${(pesos.experiencia * 100).toFixed(2)}%)</th>
+              <th>Plazo (${(pesos.disponibilidad * 100).toFixed(2)}%)</th>
+              <th>Hist (${(pesos.historico * 100).toFixed(2)}%)</th>
               <th>Puntaje AHP</th>
               <th>Dictamen</th>
             </tr>
@@ -757,7 +762,7 @@ export class AdminComponent implements OnInit, OnDestroy {
         </table>
 
         <div style="margin-top: 12px; font-size: 10px; color: #475569; text-align: justify;">
-          <b>Dictamen del Comité:</b> Habiendo evaluado las propuestas económicas y técnicas mediante ponderaciones normalizadas y superando el umbral de consistencia matemática, se adjudica el contrato al oferente con mayor puntuación global conforme a las normas de contratación de Grand Marina Resort.
+          <b>Dictamen del Comité:</b> Las propuestas se ordenaron según la puntuación global obtenida al aplicar las ponderaciones de la licitación.
         </div>
 
         <div class="signatures">

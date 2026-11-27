@@ -5,6 +5,7 @@ import { Subscription } from 'rxjs';
 import Swal from 'sweetalert2';
 import { ServiciosExternosService } from '../../services/servicios-externos.service';
 import { EvaluacionService, PesosEvaluacion, PESOS_POR_DEFECTO } from '../../services/evaluacion.service';
+import { mostrarCr } from '../../services/ahp';
 import {
   CategoriaServicio,
   NuevaSolicitudPayload,
@@ -106,6 +107,10 @@ export class NuevaLicitacionComponent implements OnInit, OnDestroy {
 
   get pesoHistorico(): number {
     return Math.round(this.pesosActivos.historico * 100);
+  }
+
+  get textoCr(): string {
+    return mostrarCr(this.pesosActivos);
   }
 
   get nombreCategoriaSeleccionada(): string {

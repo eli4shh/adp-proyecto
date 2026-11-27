@@ -243,7 +243,7 @@
             <div class="ea-stat-card__body">
               <span class="ea-stat-card__label">ALGORITMO DECISIONAL</span>
               <span class="ea-stat-card__value" style="font-size:1rem;font-weight:700;">AHP Saaty v2.4</span>
-              <span class="ea-stat-card__sub">Consistencia CR: 0.04 (&lt;0.10)</span>
+              <span class="ea-stat-card__sub">{{ textoCrSolicitud }}</span>
             </div>
           </div>
         </div>
@@ -282,21 +282,21 @@
             <div class="ea-ponderaciones-row">
               <div class="ea-ponderaciones-chips">
                 <span class="ea-pondchip ea-pondchip--blue">
-                  <span class="ea-dot ea-dot--blue"></span>Costo Financiero 35%
+                  <span class="ea-dot ea-dot--blue"></span>Costo {{ pesosSolicitud.costo * 100 | number:'1.0-2':'en-US' }}%
                 </span>
                 <span class="ea-pondchip ea-pondchip--green">
-                  <span class="ea-dot ea-dot--green"></span>Experiencia Hotelera 25%
+                  <span class="ea-dot ea-dot--green"></span>Experiencia {{ pesosSolicitud.experiencia * 100 | number:'1.0-2':'en-US' }}%
                 </span>
                 <span class="ea-pondchip ea-pondchip--amber">
-                  <span class="ea-dot ea-dot--amber"></span>Tiempo de Respuesta 20%
+                  <span class="ea-dot ea-dot--amber"></span>Plazo {{ pesosSolicitud.disponibilidad * 100 | number:'1.0-2':'en-US' }}%
                 </span>
                 <span class="ea-pondchip ea-pondchip--purple">
-                  <span class="ea-dot ea-dot--purple"></span>Score Histórico SLA 20%
+                  <span class="ea-dot ea-dot--purple"></span>Historial {{ pesosSolicitud.historico * 100 | number:'1.0-2':'en-US' }}%
                 </span>
                 <a class="ea-link-ajustar" routerLink="/configuracion">Ajustar Ponderaciones →</a>
               </div>
               <span class="ea-pondchip ea-pondchip--green-pill">
-                <span class="ea-dot ea-dot--green"></span>Matriz normalizada en tiempo real
+                <span class="ea-dot ea-dot--green"></span>Ponderaciones de la licitación
               </span>
             </div>
 

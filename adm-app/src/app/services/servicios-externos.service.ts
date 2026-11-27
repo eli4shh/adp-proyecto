@@ -19,6 +19,7 @@ import {
 import { RegistroEvaluacion } from './evaluacion.service';
 
 type RespuestaSupabase = { data: unknown; error: unknown };
+const CLAVE_SOLICITUDES_DEMO = 'gm_solicitudes_ahp_demo_v1';
 
 export const MACRO_CATEGORIAS_CATALOGO: Record<string, { nombre: string; descripcion: string; icono: string }> = {
   'c0000000-0000-4000-8000-000000000004': {
@@ -83,6 +84,12 @@ export class ServiciosExternosService {
 
   constructor() {
     const cliente = this.supabaseService.getClient();
+    if (this.supabaseService.modoDemoLocal) {
+      try {
+        const guardadas = JSON.parse(sessionStorage.getItem(CLAVE_SOLICITUDES_DEMO) ?? '[]');
+        if (Array.isArray(guardadas)) this.solicitudesMemoria = guardadas;
+      } catch {}
+    }
     if (cliente) {
       cliente.auth.onAuthStateChange(() => {
         this.limpiarCache();
@@ -97,6 +104,13 @@ export class ServiciosExternosService {
 
   private get supabase() {
     return this.supabaseService.getClient();
+  }
+
+  private guardarSolicitudesDemo(): void {
+    if (!this.supabaseService.modoDemoLocal) return;
+    try {
+      sessionStorage.setItem(CLAVE_SOLICITUDES_DEMO, JSON.stringify(this.solicitudesMemoria));
+    } catch {}
   }
 
   listarCategorias(): Observable<CategoriaServicio[]> {
@@ -239,6 +253,7 @@ export class ServiciosExternosService {
       const idx = this.solicitudesMemoria.findIndex((s) => s.id === solicitudId);
       if (idx >= 0) {
         this.solicitudesMemoria[idx] = { ...this.solicitudesMemoria[idx], estado: nuevoEstado };
+        this.guardarSolicitudesDemo();
       }
       this.refrescarCatalogoSolicitudesAbiertas();
       return of(idx >= 0 ? this.solicitudesMemoria[idx] : fallback);
@@ -286,6 +301,7 @@ export class ServiciosExternosService {
           fecha_limite: nuevaFechaLimite,
           estado: 'abierta'
         };
+        this.guardarSolicitudesDemo();
       }
       this.refrescarCatalogoSolicitudesAbiertas();
       return of(idx >= 0 ? this.solicitudesMemoria[idx] : fallback);
@@ -404,6 +420,7 @@ export class ServiciosExternosService {
 
     if (!this.supabase) {
       this.solicitudesCache$ = null;
+      this.guardarSolicitudesDemo();
       this.refrescarCatalogoSolicitudesAbiertas();
       return of(localNueva);
     }

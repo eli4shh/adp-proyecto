@@ -10,6 +10,14 @@ import {
   PesosEvaluacion,
   ConfiguracionCategoria
 } from '../../services/evaluacion.service';
+import {
+  calcularAhp,
+  CRITERIOS_AHP,
+  LIMITE_CR_AHP,
+  OPCIONES_AHP,
+  PARES_AHP,
+  ResultadoAhp
+} from '../../services/ahp';
 
 @Component({
   selector: 'app-configuracion',
@@ -22,11 +30,14 @@ export class ConfiguracionComponent implements OnInit {
   categoriasDisponibles: ConfiguracionCategoria[] = [];
   categoriaSeleccionadaId = 'c0000000-0000-4000-8000-000000000004';
 
-  // Valores en porcentaje (0 - 100) para la categoría activa
-  pesoCosto = 25;
-  pesoExperiencia = 20;
-  pesoDisponibilidad = 30;
-  pesoHistorico = 25;
+  readonly criterios = CRITERIOS_AHP;
+  readonly pares = PARES_AHP;
+  readonly opciones = OPCIONES_AHP;
+  comparaciones: (number | null)[] = this.pares.map(() => null);
+  resultado: ResultadoAhp | null = null;
+  private pesosGuardados: PesosEvaluacion = {
+    costo: 0.25, experiencia: 0.20, disponibilidad: 0.30, historico: 0.25
+  };
 
   guardadoExitoso = false;
 
@@ -54,32 +65,30 @@ export class ConfiguracionComponent implements OnInit {
   }
 
   cargarPesosDeCategoria(id: string) {
-    const p = this.evaluacionService.getPesosDeCategoria(id);
-    this.pesoCosto = Math.round(p.costo * 100);
-    this.pesoExperiencia = Math.round(p.experiencia * 100);
-    this.pesoDisponibilidad = Math.round(p.disponibilidad * 100);
-    this.pesoHistorico = Math.round(p.historico * 100);
+    this.pesosGuardados = this.evaluacionService.getPesosDeCategoria(id);
+    const guardadas = this.pesosGuardados.comparaciones_ahp;
+    this.resultado = Array.isArray(guardadas) ? calcularAhp(guardadas) : null;
+    this.comparaciones = this.resultado && guardadas ? [...guardadas] : this.pares.map(() => null);
+    this.guardadoExitoso = false;
   }
 
-  get sumaTotal(): number {
-    return (
-      (Number(this.pesoCosto) || 0) +
-      (Number(this.pesoExperiencia) || 0) +
-      (Number(this.pesoDisponibilidad) || 0) +
-      (Number(this.pesoHistorico) || 0)
-    );
+  actualizarComparacion(indice: number, valor: number | null): void {
+    this.comparaciones[indice] = valor;
+    this.resultado = calcularAhp(this.comparaciones);
+    this.guardadoExitoso = false;
+  }
+
+  get pesosMostrados(): PesosEvaluacion {
+    return this.resultado?.pesos ?? this.pesosGuardados;
   }
 
   get esValido(): boolean {
-    return this.sumaTotal === 100;
+    return this.resultado !== null && this.resultado.cr <= LIMITE_CR_AHP;
   }
 
   restablecer() {
-    const p = this.evaluacionService.restablecerPesosCategoria(this.categoriaSeleccionadaId);
-    this.pesoCosto = Math.round(p.costo * 100);
-    this.pesoExperiencia = Math.round(p.experiencia * 100);
-    this.pesoDisponibilidad = Math.round(p.disponibilidad * 100);
-    this.pesoHistorico = Math.round(p.historico * 100);
+    this.evaluacionService.restablecerPesosCategoria(this.categoriaSeleccionadaId);
+    this.cargarPesosDeCategoria(this.categoriaSeleccionadaId);
     this.categoriasDisponibles = this.evaluacionService.getListaCategoriasConfigurables();
 
     Swal.fire({
@@ -92,23 +101,15 @@ export class ConfiguracionComponent implements OnInit {
   }
 
   guardar() {
-    if (!this.esValido) {
-      Swal.fire({
-        icon: 'error',
-        title: 'Suma inválida',
-        text: `La suma de ponderaciones es ${this.sumaTotal}%. Debe sumar exactamente 100%.`
-      });
-      return;
-    }
-
+    if (!this.resultado || !this.esValido) return;
     const nuevosPesos: PesosEvaluacion = {
-      costo: this.pesoCosto / 100,
-      experiencia: this.pesoExperiencia / 100,
-      disponibilidad: this.pesoDisponibilidad / 100,
-      historico: this.pesoHistorico / 100
+      ...this.resultado.pesos,
+      comparaciones_ahp: this.comparaciones.filter((valor): valor is number => valor !== null),
+      cr_ahp: this.resultado.cr
     };
 
     this.evaluacionService.setPesosDeCategoria(this.categoriaSeleccionadaId, nuevosPesos);
+    this.pesosGuardados = nuevosPesos;
     this.categoriasDisponibles = this.evaluacionService.getListaCategoriasConfigurables();
     this.guardadoExitoso = true;
     setTimeout(() => (this.guardadoExitoso = false), 4000);
@@ -116,7 +117,7 @@ export class ConfiguracionComponent implements OnInit {
     Swal.fire({
       icon: 'success',
       title: 'Configuración guardada',
-      text: `Se actualizaron las ponderaciones para "${this.categoriaActual?.nombre}". Al crear licitaciones de este rubro se aplicarán en tiempo real.`,
+      text: `Se guardó el CR ${this.resultado.cr.toFixed(4)} y los pesos para las próximas licitaciones de "${this.categoriaActual?.nombre}".`,
       timer: 2200,
       showConfirmButton: false
     });

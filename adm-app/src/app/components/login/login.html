@@ -113,6 +113,10 @@
           {{ enviando ? 'Autenticando…' : 'Iniciar sesión' }}
         </button>
 
+        <button *ngIf="modoDemoLocal" type="button" class="gm-btn-secondary" (click)="iniciarDemoLocal()">
+          Entrar a la demostración local
+        </button>
+
         <!-- Divisor -->
         <div class="login-divider">
           <span>o</span>

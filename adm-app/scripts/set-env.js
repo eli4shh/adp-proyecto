@@ -10,10 +10,12 @@ if (fs.existsSync(envPath)) {
 
 const supabaseUrl = process.env.SUPABASE_URL || '';
 const supabaseKey = process.env.SUPABASE_KEY || '';
+const demoLocal = process.env.DEMO_LOCAL === 'true';
 
 const envFileContent = `export const env = {
-  SUPABASE_URL: '${supabaseUrl}',
-  SUPABASE_KEY: '${supabaseKey}'
+  SUPABASE_URL: ${JSON.stringify(demoLocal ? '' : supabaseUrl)},
+  SUPABASE_KEY: ${JSON.stringify(demoLocal ? '' : supabaseKey)},
+  DEMO_LOCAL: ${demoLocal}
 };
 `;
 

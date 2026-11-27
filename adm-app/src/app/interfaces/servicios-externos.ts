@@ -1,3 +1,5 @@
+import type { PesosEvaluacion } from '../services/ahp';
+
 /**
  * Interfaces TypeScript espejo de las 6 tablas de `supabase_schema.sql`.
  * Cada interfaz tipa exactamente los campos relacionales definidos en el DDL.
@@ -13,7 +15,7 @@ export interface CategoriaServicio {
   icono: string | null;
   activo: boolean;
   created_at: string;
-  pesos_ahp?: any;
+  pesos_ahp?: PesosEvaluacion | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -48,7 +50,7 @@ export interface SolicitudCotizacion {
   estado: EstadoSolicitud;
   created_at: string;
   sede?: string | null;
-  pesos_ahp?: any;
+  pesos_ahp?: PesosEvaluacion | null;
   /** Join opcional (Supabase `*categorias_servicio` / join en memoria). */
   categoria?: CategoriaServicio;
 }
@@ -153,7 +155,7 @@ export interface NuevaSolicitudPayload {
   /** Formato YYYY-MM-DD */
   fecha_limite: string | null;
   sede?: string;
-  pesos_ahp?: any;
+  pesos_ahp?: PesosEvaluacion | null;
 }
 
 export type FiltrosSolicitud = {

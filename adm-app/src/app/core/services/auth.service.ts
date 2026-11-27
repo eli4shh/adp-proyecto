@@ -5,6 +5,16 @@ import { SupabaseService } from './supabase.service';
 
 export type RolUsuario = 'admin' | 'proveedor';
 
+const CLAVE_SESION_DEMO = 'grand-marina-ahp-demo';
+const USUARIO_DEMO: User = {
+  id: 'demo-local',
+  aud: 'authenticated',
+  app_metadata: {},
+  user_metadata: { nombre: 'Compras de prueba', rol: 'Demostración local' },
+  email: 'compras@example.invalid',
+  created_at: '2026-01-01T00:00:00.000Z'
+};
+
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly supabaseService = inject(SupabaseService);
@@ -28,7 +38,21 @@ export class AuthService {
     return this.tieneSesion ? 'admin' : 'proveedor';
   }
 
+  get modoDemoLocal(): boolean {
+    return this.supabaseService.modoDemoLocal;
+  }
+
+  iniciarDemoLocal(): void {
+    if (!this.modoDemoLocal) return;
+    sessionStorage.setItem(CLAVE_SESION_DEMO, 'activa');
+    this.usuarioSubject.next(USUARIO_DEMO);
+  }
+
   async restaurarSesion(): Promise<void> {
+    if (this.modoDemoLocal && sessionStorage.getItem(CLAVE_SESION_DEMO) === 'activa') {
+      this.usuarioSubject.next(USUARIO_DEMO);
+      return;
+    }
     const cliente = this.cliente;
     if (cliente) {
       try {
@@ -68,6 +92,7 @@ export class AuthService {
   }
 
   async cerrarSesion(): Promise<void> {
+    if (this.modoDemoLocal) sessionStorage.removeItem(CLAVE_SESION_DEMO);
     const cliente = this.cliente;
     if (cliente) {
       try {

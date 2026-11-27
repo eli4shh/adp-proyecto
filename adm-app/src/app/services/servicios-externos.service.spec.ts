@@ -2,6 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { ServiciosExternosService, esFechaVencida } from './servicios-externos.service';
 import { SupabaseService } from '../core/services/supabase.service';
 import { SolicitudCotizacion } from '../interfaces/servicios-externos';
+import { calcularAhp, mostrarCr } from './ahp';
+import { EvaluacionService } from './evaluacion.service';
 
 describe('ServiciosExternosService — crearSolicitud (modo mock)', () => {
   let service: ServiciosExternosService;
@@ -125,5 +127,42 @@ describe('ServiciosExternosService — crearSolicitud (modo mock)', () => {
 
     expect(abiertas.some((s) => s.titulo === 'Seguridad perimetral nocturna')).toBe(true);
     expect(abiertas.every((s) => s.estado === 'abierta')).toBe(true);
+  });
+
+  it('mantiene el CR y los pesos de una licitación al cambiar su categoría', () => {
+    const evaluacion = new EvaluacionService();
+    const categoriaId = 'c0000000-0000-4000-8000-000000000001';
+    const comparaciones = [3, 2, 4, 1 / 2, 2, 3];
+    const inicial = calcularAhp(comparaciones)!;
+    try {
+      evaluacion.setPesosDeCategoria(categoriaId, {
+        ...inicial.pesos,
+        comparaciones_ahp: comparaciones,
+        cr_ahp: inicial.cr
+      });
+      service.crearSolicitud({
+        titulo: 'Validación CP-24',
+        categoria_id: categoriaId,
+        descripcion: 'Matriz de prueba',
+        presupuesto_referencial: 1000,
+        fecha_limite: '2099-12-31',
+        pesos_ahp: evaluacion.getPesosDeCategoria(categoriaId)
+      }).subscribe();
+
+      const nueva = calcularAhp([1, 1, 1, 1, 1, 1])!;
+      evaluacion.setPesosDeCategoria(categoriaId, {
+        ...nueva.pesos,
+        comparaciones_ahp: [1, 1, 1, 1, 1, 1],
+        cr_ahp: nueva.cr
+      });
+
+      service.listarSolicitudes().subscribe(([solicitud]) => {
+        expect(mostrarCr(solicitud.pesos_ahp)).toContain('0.0115');
+        expect(solicitud.pesos_ahp?.costo).toBeCloseTo(0.46729598, 7);
+        expect(mostrarCr(evaluacion.getPesosDeCategoria(categoriaId))).toContain('0.0000');
+      });
+    } finally {
+      evaluacion.restablecerPesosCategoria(categoriaId);
+    }
   });
 });
