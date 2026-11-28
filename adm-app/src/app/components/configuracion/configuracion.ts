@@ -47,14 +47,43 @@ export class ConfiguracionComponent implements OnInit {
   categoriaSeleccionadaId = 'c0000000-0000-4000-8000-000000000004';
 
   readonly criterios = CRITERIOS_AHP;
-  readonly pesosPorCriterio = ['costo', 'experiencia', 'disponibilidad', 'historico'] as const;
+  readonly criteriosVisuales = [
+    {
+      key: 'costo' as const,
+      nombre: 'Costo Económico',
+      desc: 'Menor presupuesto cotizado recibe mayor puntaje',
+      color: 'blue',
+      corto: 'Costo'
+    },
+    {
+      key: 'experiencia' as const,
+      nombre: 'Experiencia y Certificaciones',
+      desc: 'Años comprobados de servicio en el rubro hotelero',
+      color: 'green',
+      corto: 'Exp.'
+    },
+    {
+      key: 'disponibilidad' as const,
+      nombre: 'Tiempo de Disponibilidad',
+      desc: 'Capacidad de respuesta inmediata y días de entrega',
+      color: 'amber',
+      corto: 'Plazo'
+    },
+    {
+      key: 'historico' as const,
+      nombre: 'Récord Histórico de Cumplimiento',
+      desc: 'Evaluación acumulada en contratos y licitaciones previas',
+      color: 'purple',
+      corto: 'Historial'
+    }
+  ] as const;
   readonly pares = PARES_AHP;
   readonly nombresCortos = ['Costo', 'Experiencia', 'Plazo', 'Historial'];
   opcionesPorPar: ReturnType<typeof opcionesDeComparacion>[] = [];
   comparaciones: number[] = [];
   resultado: ResultadoAhp | null = null;
-  editando = false;
   recomendado = false;
+  private editadoSinGuardar = false;
 
   constructor(
     private evaluacionService: EvaluacionService,
@@ -62,7 +91,7 @@ export class ConfiguracionComponent implements OnInit {
     private router: Router
   ) {
     this.evaluacionService.cambioPesos$.pipe(takeUntilDestroyed()).subscribe(() => {
-      if (!this.editando) this.cargarPerfil();
+      if (!this.editadoSinGuardar) this.cargarPerfil();
     });
   }
 
@@ -81,7 +110,8 @@ export class ConfiguracionComponent implements OnInit {
   seleccionarCategoria(id: string) {
     if (id === this.categoriaSeleccionadaId) return;
     this.categoriaSeleccionadaId = id;
-    this.cancelarEdicion();
+    this.editadoSinGuardar = false;
+    this.cargarPerfil();
   }
 
   private cargarPerfil(soloRecomendado = false): void {
@@ -94,20 +124,28 @@ export class ConfiguracionComponent implements OnInit {
     ) : [];
   }
 
-  editarPrioridades(): void {
-    this.editando = true;
-  }
-
-  cancelarEdicion(): void {
-    this.editando = false;
-    this.cargarPerfil();
-  }
-
-  mostrarRecomendados(): void {
+  restablecer(): void {
+    this.editadoSinGuardar = false;
     this.cargarPerfil(true);
+    if (this.resultado && this.esValido) {
+      this.evaluacionService.setPesosDeCategoria(
+        this.categoriaSeleccionadaId,
+        pesosConMatriz(this.resultado, this.comparaciones)
+      );
+      this.categoriasDisponibles = this.evaluacionService.getListaCategoriasConfigurables();
+    }
+
+    Swal.fire({
+      icon: 'info',
+      title: 'Valores restablecidos',
+      text: `Se aplicaron las prioridades recomendadas para "${this.categoriaActual?.nombre}".`,
+      timer: 1600,
+      showConfirmButton: false
+    });
   }
 
   actualizarComparacion(indice: number, valor: number): void {
+    this.editadoSinGuardar = true;
     this.comparaciones[indice] = valor;
     this.resultado = calcularAhp(this.comparaciones);
   }
@@ -119,8 +157,10 @@ export class ConfiguracionComponent implements OnInit {
   guardar() {
     if (!this.resultado || !this.esValido) return;
     const nuevosPesos = pesosConMatriz(this.resultado, this.comparaciones);
-    this.editando = false;
+    this.editadoSinGuardar = false;
+    this.recomendado = false;
     this.evaluacionService.setPesosDeCategoria(this.categoriaSeleccionadaId, nuevosPesos);
+    this.categoriasDisponibles = this.evaluacionService.getListaCategoriasConfigurables();
 
     Swal.fire({
       icon: 'success',

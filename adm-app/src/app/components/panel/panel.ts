@@ -118,16 +118,24 @@ export class PanelComponent implements OnInit, OnDestroy {
 
   get solicitudesFiltradas(): SolicitudCotizacion[] {
     const q = this.filtroBusqueda.trim().toLowerCase();
-    return this.solicitudes.filter((s) => {
-      if (!s || !s.id || !s.titulo || s.titulo.trim().length === 0) return false;
-      const okCategoria = !this.filtroCategoria || s.categoria_id === this.filtroCategoria;
-      const okEstado = !this.filtroEstado || s.estado === this.filtroEstado;
-      const okBusqueda = !q ||
-        (s.titulo && s.titulo.toLowerCase().includes(q)) ||
-        (s.descripcion && s.descripcion.toLowerCase().includes(q)) ||
-        (s.id && s.id.toLowerCase().includes(q));
-      return okCategoria && okEstado && okBusqueda;
-    });
+    const prioridad = (s: SolicitudCotizacion): number => {
+      if (s.estado !== 'cerrada' && esFechaVencida(s.fecha_limite)) return 0; // Plazo vencido primero
+      if (s.estado === 'abierta') return 1;
+      if (s.estado === 'en_evaluacion') return 2;
+      return 3; // cerrada
+    };
+    return this.solicitudes
+      .filter((s) => {
+        if (!s || !s.id || !s.titulo || s.titulo.trim().length === 0) return false;
+        const okCategoria = !this.filtroCategoria || s.categoria_id === this.filtroCategoria;
+        const okEstado = !this.filtroEstado || s.estado === this.filtroEstado;
+        const okBusqueda = !q ||
+          (s.titulo && s.titulo.toLowerCase().includes(q)) ||
+          (s.descripcion && s.descripcion.toLowerCase().includes(q)) ||
+          (s.id && s.id.toLowerCase().includes(q));
+        return okCategoria && okEstado && okBusqueda;
+      })
+      .sort((a, b) => prioridad(a) - prioridad(b));
   }
 
   onBuscar(e: Event) {

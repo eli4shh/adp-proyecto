@@ -211,12 +211,6 @@
             <polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
           </svg>
         </button>
-
-        <button class="bq-btn-icon" title="Filtros">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="4" y1="6" x2="20" y2="6"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="11" y1="18" x2="13" y2="18"/>
-          </svg>
-        </button>
       </div>
 
       <!-- LOADING -->
@@ -463,9 +457,6 @@
       <!-- PAGINACIÓN -->
       <div class="bq-pagination">
         <span>Mostrando {{ solicitudesFiltradas.length }} de {{ solicitudes.length }} convocatorias totales registradas</span>
-        <div class="bq-pagination__pages" *ngIf="solicitudesFiltradas.length > 0">
-          <button class="bq-page-btn bq-page-btn--active">1</button>
-        </div>
       </div>
 
     </main>

@@ -145,29 +145,21 @@
                     <input id="nl-presupuesto" formControlName="presupuesto_referencial"
                       type="number" min="1" step="0.01" class="nl-input nl-input--prefix nl-mono" placeholder="45,000.00" />
                   </div>
-                  <span class="nl-label-hint">Límite financiero máximo con cargo a partida presupuestal aprobada 2025.</span>
+                  <span class="nl-label-hint">Límite financiero máximo autorizado para la convocatoria.</span>
                   <span class="nl-error" *ngIf="f['presupuesto_referencial'].invalid && f['presupuesto_referencial'].touched">
                     Debe ser mayor a 0.
                   </span>
                 </div>
 
+                <!-- Fecha límite -->
                 <div class="nl-field">
-                  <label class="nl-label">Tipo Presupuestal / Centro de Costos</label>
-                  <select class="nl-select">
-                    <option>OPEX - Operaciones Hoteleras [CC-402]</option>
-                    <option>CAPEX - Mantenimiento Mayor [CC-501]</option>
-                  </select>
+                  <label for="nl-fecha" class="nl-label">Fecha Límite de Recepción de Ofertas <span class="nl-required">*</span></label>
+                  <input id="nl-fecha" formControlName="fecha_limite" type="date" class="nl-input nl-mono" />
+                  <span class="nl-label-hint">Plazo perentorio para recepción formal en casilla B2B</span>
+                  <span class="nl-error" *ngIf="f['fecha_limite'].invalid && f['fecha_limite'].touched">
+                    Indique la fecha de cierre.
+                  </span>
                 </div>
-              </div>
-
-              <!-- Fecha límite -->
-              <div class="nl-field">
-                <label for="nl-fecha" class="nl-label">Fecha Límite de Recepción de Ofertas <span class="nl-required">*</span></label>
-                <input id="nl-fecha" formControlName="fecha_limite" type="date" class="nl-input nl-mono" />
-                <span class="nl-label-hint">Plazo perentorio para recepción formal en casilla B2B</span>
-                <span class="nl-error" *ngIf="f['fecha_limite'].invalid && f['fecha_limite'].touched">
-                  Indique la fecha de cierre.
-                </span>
               </div>
             </div>
           </div>
@@ -222,19 +214,17 @@
 
             <!-- Requisitos checkboxes -->
             <div class="nl-reqs">
-              <span class="nl-reqs-title">Requisitos Excluyentes de Habilitación Comercial (Obligatorios)</span>
+              <span class="nl-reqs-title">Requisitos Técnicos y Validación Automática</span>
               <div class="nl-grid-2">
-                <label class="nl-checkbox-label">
-                  <input type="checkbox" checked disabled />
+                <div class="nl-checkbox-label">
                   <div>
                     <strong>RUC Activo y Habido en SUNAT</strong>
-                    <span>Verificación automática vía padrón en línea</span>
+                    <span>Se valida automáticamente en línea cuando el proveedor postula</span>
                   </div>
-                </label>
+                </div>
 
                 <!-- CONTROL EDITABLE DE AÑOS MÍNIMOS -->
                 <div class="nl-checkbox-label nl-checkbox-label--editable">
-                  <input type="checkbox" checked disabled />
                   <div class="nl-stepper-wrap">
                     <div class="nl-stepper-row">
                       <span class="nl-stepper-txt">Mínimo</span>
@@ -248,22 +238,6 @@
                     <span class="nl-stepper-hint">Con contratos auditables en resorts o cadenas</span>
                   </div>
                 </div>
-
-                <label class="nl-checkbox-label">
-                  <input type="checkbox" checked />
-                  <div>
-                    <strong>Póliza de Responsabilidad Civil vigente</strong>
-                    <span>Cobertura no menor a US$ 100,000</span>
-                  </div>
-                </label>
-
-                <label class="nl-checkbox-label">
-                  <input type="checkbox" />
-                  <div>
-                    <strong>Certificación ISO / Calidad de Aguas</strong>
-                    <span>Opcional para puntaje de bonificación técnica</span>
-                  </div>
-                </label>
               </div>
             </div>
           </div>
@@ -297,7 +271,7 @@
                 <span class="nl-pstat-val nl-mono">
                   S/ {{ (f['presupuesto_referencial'].value || 0) | number:'1.2-2' }}
                 </span>
-                <span class="nl-pstat-sub">Partida OPEX</span>
+                <span class="nl-pstat-sub">Tope autorizado</span>
               </div>
               <div class="nl-pstat">
                 <span class="nl-pstat-label">Cierre de Ofertas</span>

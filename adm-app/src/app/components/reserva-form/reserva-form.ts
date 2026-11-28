@@ -84,14 +84,25 @@ export class ReservaFormComponent implements OnInit, OnDestroy {
       ruc: ['', [Validators.required, Validators.pattern(/^20\d{9}$/)]],
       razon_social: ['', Validators.required],
       nombre_contacto: ['', Validators.required],
-      telefono: ['', [Validators.required, Validators.pattern(/^[+\d][\d\s-]{8,14}$/)]],
+      telefono: ['', [Validators.required, Validators.pattern(/^\d{9}$/)]],
       email: ['', [Validators.required, Validators.email]],
       anios_experiencia: [0, [Validators.required, Validators.min(0), Validators.max(60)]],
       monto_cotizado: [null, [Validators.required, Validators.min(1)]],
       tiempo_entrega_dias: [null, [Validators.required, Validators.min(1), Validators.max(365)]],
       propuesta_tecnica: ['', Validators.required],
-      archivo_url: ['', Validators.required]
+      archivo_url: ['', Validators.required],
+      declaracion_integridad: [false, Validators.requiredTrue]
     });
+
+    // Limita el teléfono a un máximo de 9 dígitos numéricos
+    this.suscripciones.push(
+      this.form.get('telefono')!.valueChanges.subscribe((rawVal) => {
+        const soloDigitos = (rawVal || '').replace(/\D/g, '').slice(0, 9);
+        if (soloDigitos !== (rawVal || '')) {
+          this.form.patchValue({ telefono: soloDigitos }, { emitEvent: false });
+        }
+      })
+    );
 
     // Escucha en tiempo real de cambios en el RUC para consulta con OpenRUC
     this.suscripciones.push(
@@ -371,7 +382,8 @@ export class ReservaFormComponent implements OnInit, OnDestroy {
               monto_cotizado: null,
               tiempo_entrega_dias: null,
               propuesta_tecnica: '',
-              archivo_url: ''
+              archivo_url: '',
+              declaracion_integridad: false
             });
             this.archivoBase64 = null;
             this.nombreArchivo = null;

@@ -60,6 +60,7 @@
 
 .cfg-ahp__matrix {
   font-size: 0.875rem;
+  margin-bottom: 1.5rem;
 }
 
 .cfg-ahp__matrix summary {
@@ -324,6 +325,26 @@
   margin: 0 auto;
 }
 
+.cfg-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #64748b;
+  text-transform: uppercase;
+  margin-bottom: 0.5rem;
+}
+
+.cfg-breadcrumb__sep {
+  color: #cbd5e1;
+}
+
+.cfg-breadcrumb__active {
+  color: #2563eb;
+}
+
 .cfg-title {
   font-size: 1.65rem;
   font-weight: 800;
@@ -411,6 +432,13 @@
   font-weight: 800;
 }
 
+.cfg-cat-desc {
+  font-size: 0.82rem;
+  color: #64748b;
+  margin: -0.25rem 0 1.25rem 0;
+  line-height: 1.45;
+}
+
 /* ── CARD ────────────────────────────────────────────────────────── */
 .cfg-card {
   background-color: #ffffff;
@@ -439,35 +467,167 @@
   gap: 0.5rem;
 }
 
+.cfg-badge-rev {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #2563eb;
+  background-color: #eff6ff;
+  padding: 0.2rem 0.55rem;
+  border-radius: 4px;
+}
+
+/* ── CRITERIA LIST ───────────────────────────────────────────────── */
 .cfg-criterios-list {
-  margin: 0.65rem 0 0;
-  border-block: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  margin: 1.25rem 0 1.5rem;
 }
 
 .cfg-item {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0.65rem 0.2rem;
-  font-size: 0.9rem;
+  gap: 1.25rem;
+  padding: 0.85rem 1rem;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
 }
 
-.cfg-item + .cfg-item {
-  border-top: 1px solid #e2e8f0;
+.cfg-item__left {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
 }
 
-.cfg-item dd {
-  margin: 0;
-  color: #0f172a;
+.cfg-item__icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.cfg-item__icon--blue { background: #eff6ff; color: #2563eb; }
+.cfg-item__icon--green { background: #f0fdf4; color: #16a34a; }
+.cfg-item__icon--amber { background: #fffbeb; color: #d97706; }
+.cfg-item__icon--purple { background: #f5f3ff; color: #7c3aed; }
+
+.cfg-item__name {
+  font-size: 0.88rem;
   font-weight: 700;
+  color: #0f172a;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.cfg-item__desc {
+  font-size: 0.75rem;
+  color: #64748b;
+  margin-top: 0.15rem;
+}
+
+.cfg-item__pct {
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 0.4rem 0.75rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #0f172a;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* ── MULTICOLOR PROPORTIONAL BAR ─────────────────────────────────── */
+.cfg-bar-section {
+  padding: 1.15rem 1.25rem;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  margin-bottom: 1rem;
+}
+
+.cfg-bar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.cfg-bar-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #64748b;
+  text-transform: uppercase;
+}
+
+.cfg-bar-status {
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.cfg-bar-status--ok { color: #16a34a; }
+.cfg-bar-status--err { color: #dc2626; }
+
+.cfg-multi-bar {
+  height: 12px;
+  background-color: #e2e8f0;
+  border-radius: 6px;
+  overflow: hidden;
+  display: flex;
+  margin-bottom: 0.85rem;
+}
+
+.cfg-multi-segment {
+  height: 100%;
+  transition: width 0.2s ease;
+}
+
+.cfg-multi-segment--blue { background-color: #2563eb; }
+.cfg-multi-segment--green { background-color: #16a34a; }
+.cfg-multi-segment--amber { background-color: #d97706; }
+.cfg-multi-segment--purple { background-color: #7c3aed; }
+
+.cfg-bar-legend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  color: #475569;
+  font-weight: 500;
+}
+
+.cfg-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  margin-right: 0.25rem;
+}
+
+.cfg-dot--blue { background-color: #2563eb; }
+.cfg-dot--green { background-color: #16a34a; }
+.cfg-dot--amber { background-color: #d97706; }
+.cfg-dot--purple { background-color: #7c3aed; }
+
+.cfg-mono {
+  font-family: 'JetBrains Mono', monospace;
 }
 
 .cfg-actions {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   flex-wrap: wrap;
   gap: 0.65rem;
 }
