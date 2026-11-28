@@ -1,11 +1,41 @@
 import { EvaluacionService } from './evaluacion.service';
 import { Proveedor, PropuestaCotizacion } from '../interfaces/servicios-externos';
+import { LIMITE_CR_AHP, pesosConMatriz } from './ahp';
 
 describe('EvaluacionService', () => {
   let service: EvaluacionService;
 
   beforeEach(() => {
     service = new EvaluacionService();
+  });
+
+  it('ofrece una matriz válida y pesos normalizados para cada categoría al publicar', () => {
+    const categorias = service.getListaCategoriasConfigurables();
+    expect(categorias).toHaveLength(5);
+    for (const { id } of categorias) {
+      const perfil = service.getPerfilAhpCategoria(id)!;
+      expect(perfil.recomendado).toBe(true);
+      expect(perfil.resultado.cr).toBeLessThanOrEqual(LIMITE_CR_AHP);
+      expect(Object.values(perfil.resultado.pesos).reduce((suma, peso) => suma + peso, 0)).toBeCloseTo(1, 12);
+      expect(service.getPesosParaNuevaLicitacion(id)).toEqual(pesosConMatriz(perfil.resultado, perfil.comparaciones));
+    }
+  });
+
+  it('distingue las preferencias antiguas de las matrices verificadas y mantiene una copia para cada licitación', () => {
+    const mantenimiento = 'c0000000-0000-4000-8000-000000000001';
+    const anteriores = { costo: 0.20, experiencia: 0.40, disponibilidad: 0.25, historico: 0.15 };
+    service.setPesosDeCategoria(mantenimiento, anteriores);
+    expect(service.getPesosDeCategoria(mantenimiento)).toEqual(anteriores);
+    const publicados = service.getPesosParaNuevaLicitacion(mantenimiento);
+    expect(publicados.cr_ahp).toBeCloseTo(0.01147537, 7);
+    expect(service.getPesosParaNuevaLicitacion('otra-categoria', 'Mantenimiento e Ingeniería')).toEqual(publicados);
+
+    service.setPesosDeCategoria(mantenimiento, { ...anteriores, comparaciones_ahp: [1, 1, 1, 1, 1, 1] });
+    expect(service.getPerfilAhpCategoria(mantenimiento)?.recomendado).toBe(false);
+    expect(service.getPesosParaNuevaLicitacion(mantenimiento)).toMatchObject({ costo: 0.25, cr_ahp: 0 });
+    const recomendado = service.getPerfilAhpCategoria(mantenimiento, true)!;
+    expect(publicados).toEqual(pesosConMatriz(recomendado.resultado, recomendado.comparaciones));
+    service.restablecerPesosCategoria(mantenimiento);
   });
 
   function proveedor(id: string, anios: number, calif: number): Proveedor {

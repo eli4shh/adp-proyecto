@@ -200,11 +200,13 @@
                 </div>
                 <div>
                   <div class="nl-algo-title">
-                    Matriz AHP Estandarizada — <strong>{{ nombreCategoriaSeleccionada }}</strong>
-                    <span class="nl-badge-active">ACTIVA</span>
+                    Pesos para evaluar las ofertas — <strong>{{ nombreCategoriaSeleccionada }}</strong>
+                    @if (prioridadesVerificadas) {
+                      <span class="nl-badge-active">Prioridades verificadas</span>
+                    }
                   </div>
                   <div class="nl-algo-weights">
-                    Ponderación automática: Costo {{ pesoCosto }}%, Experiencia {{ pesoExperiencia }}%, Plazo {{ pesoDisponibilidad }}%, Historial {{ pesoHistorico }}%. {{ textoCr }}.
+                    Costo {{ pesoCosto | number:'1.0-2':'en-US' }} %, Experiencia {{ pesoExperiencia | number:'1.0-2':'en-US' }} %, Plazo {{ pesoDisponibilidad | number:'1.0-2':'en-US' }} %, Historial {{ pesoHistorico | number:'1.0-2':'en-US' }} %.
                   </div>
                 </div>
               </div>
@@ -212,10 +214,10 @@
 
             <!-- Barra Proporcional Visual -->
             <div class="nl-prog-bar">
-              <div class="nl-prog-segment nl-prog--blue" [style.width.%]="pesoCosto" [title]="'Costo ' + pesoCosto + '%'"></div>
-              <div class="nl-prog-segment nl-prog--green" [style.width.%]="pesoExperiencia" [title]="'Experiencia ' + pesoExperiencia + '%'"></div>
-              <div class="nl-prog-segment nl-prog--amber" [style.width.%]="pesoDisponibilidad" [title]="'Tiempo ' + pesoDisponibilidad + '%'"></div>
-              <div class="nl-prog-segment nl-prog--purple" [style.width.%]="pesoHistorico" [title]="'Histórico ' + pesoHistorico + '%'"></div>
+              <div class="nl-prog-segment nl-prog--blue" [style.width.%]="pesoCosto" [title]="'Costo ' + (pesoCosto | number:'1.0-2':'en-US') + ' %'"></div>
+              <div class="nl-prog-segment nl-prog--green" [style.width.%]="pesoExperiencia" [title]="'Experiencia ' + (pesoExperiencia | number:'1.0-2':'en-US') + ' %'"></div>
+              <div class="nl-prog-segment nl-prog--amber" [style.width.%]="pesoDisponibilidad" [title]="'Plazo ' + (pesoDisponibilidad | number:'1.0-2':'en-US') + ' %'"></div>
+              <div class="nl-prog-segment nl-prog--purple" [style.width.%]="pesoHistorico" [title]="'Historial ' + (pesoHistorico | number:'1.0-2':'en-US') + ' %'"></div>
             </div>
 
             <!-- Requisitos checkboxes -->
@@ -307,12 +309,12 @@
             </div>
 
             <div class="nl-preview-weights">
-              <span class="nl-pweights-label">PONDERACIÓN ALGORÍTMICA · AHP</span>
+              <span class="nl-pweights-label">PESOS DE EVALUACIÓN</span>
               <div class="nl-pweights-chips">
-                <span>● Costo {{ pesoCosto }}%</span>
-                <span>● Experiencia {{ pesoExperiencia }}%</span>
-                <span>● Plazo {{ pesoDisponibilidad }}%</span>
-                <span>● Histórico {{ pesoHistorico }}%</span>
+                <span>● Costo {{ pesoCosto | number:'1.0-2':'en-US' }} %</span>
+                <span>● Experiencia {{ pesoExperiencia | number:'1.0-2':'en-US' }} %</span>
+                <span>● Plazo {{ pesoDisponibilidad | number:'1.0-2':'en-US' }} %</span>
+                <span>● Historial {{ pesoHistorico | number:'1.0-2':'en-US' }} %</span>
               </div>
             </div>
 

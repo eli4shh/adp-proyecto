@@ -2,7 +2,8 @@ import { Injectable, Optional } from '@angular/core';
 import { Subject, Observable } from 'rxjs';
 import { PropuestaCotizacion } from '../interfaces/servicios-externos';
 import { SupabaseService } from '../core/services/supabase.service';
-import type { PesosEvaluacion } from './ahp';
+import { calcularAhp, LIMITE_CR_AHP, pesosConMatriz } from './ahp';
+import type { PesosEvaluacion, ResultadoAhp } from './ahp';
 
 export type { PesosEvaluacion } from './ahp';
 
@@ -24,6 +25,12 @@ export interface ConfiguracionCategoria {
   icono: string;
   descripcion: string;
   pesos: PesosEvaluacion;
+}
+
+export interface PerfilAhpCategoria {
+  comparaciones: readonly number[];
+  resultado: ResultadoAhp;
+  recomendado: boolean;
 }
 
 export interface PuntajesCriterios {
@@ -64,41 +71,50 @@ export const PESOS_POR_DEFECTO: PesosEvaluacion = {
   historico: 0.2
 };
 
-export const CONFIGURACIONES_CATEGORIA_DEFECTO: Record<string, ConfiguracionCategoria> = {
+// Las seis comparaciones siguen el orden de PARES_AHP. Los pesos anteriores
+// se conservan como referencia para las licitaciones sin una configuración guardada.
+export const CONFIGURACIONES_CATEGORIA_DEFECTO: Record<string, ConfiguracionCategoria & {
+  comparacionesRecomendadas: readonly number[];
+}> = {
   'c0000000-0000-4000-8000-000000000004': {
     id: 'c0000000-0000-4000-8000-000000000004',
     nombre: 'Alimentos y Bebidas',
     icono: 'utensils',
     descripcion: 'Catering, carnes, mariscos, licores, insumos frescos y control estricto de cadena de frío.',
-    pesos: { costo: 0.25, experiencia: 0.20, disponibilidad: 0.30, historico: 0.25 }
+    pesos: { costo: 0.25, experiencia: 0.20, disponibilidad: 0.30, historico: 0.25 },
+    comparacionesRecomendadas: [1, 1, 1, 1 / 2, 1, 1]
   },
   'c0000000-0000-4000-8000-000000000003': {
     id: 'c0000000-0000-4000-8000-000000000003',
     nombre: 'Housekeeping y Limpieza',
     icono: 'sparkles',
     descripcion: 'Químicos, detergentes, blancos (sábanas/toallas), amenidades y reposición rápida de stock.',
-    pesos: { costo: 0.45, experiencia: 0.15, disponibilidad: 0.25, historico: 0.15 }
+    pesos: { costo: 0.45, experiencia: 0.15, disponibilidad: 0.25, historico: 0.15 },
+    comparacionesRecomendadas: [3, 2, 3, 1 / 2, 1, 2]
   },
   'c0000000-0000-4000-8000-000000000001': {
     id: 'c0000000-0000-4000-8000-000000000001',
     nombre: 'Mantenimiento e Ingeniería',
     icono: 'wrench',
     descripcion: 'Aires acondicionados, bombas de piscina, grupos electrógenos, ascensores y repuestos técnicos.',
-    pesos: { costo: 0.20, experiencia: 0.40, disponibilidad: 0.25, historico: 0.15 }
+    pesos: { costo: 0.20, experiencia: 0.40, disponibilidad: 0.25, historico: 0.15 },
+    comparacionesRecomendadas: [3, 2, 4, 1 / 2, 2, 3]
   },
   'c0000000-0000-4000-8000-000000000005': {
     id: 'c0000000-0000-4000-8000-000000000005',
     nombre: 'Tecnología y Sistemas',
     icono: 'laptop',
     descripcion: 'Software hotelero (PMS), infraestructura Wi-Fi, cerraduras electrónicas y CCTV perimetral.',
-    pesos: { costo: 0.20, experiencia: 0.45, disponibilidad: 0.15, historico: 0.20 }
+    pesos: { costo: 0.20, experiencia: 0.45, disponibilidad: 0.15, historico: 0.20 },
+    comparacionesRecomendadas: [1 / 2, 1, 1, 3, 2, 1]
   },
   'c0000000-0000-4000-8000-000000000002': {
     id: 'c0000000-0000-4000-8000-000000000002',
     nombre: 'Servicios Subcontratados',
     icono: 'handshake',
     descripcion: 'Seguridad privada, vigilancia, jardinería exterior, transporte VIP y outsourcing calificado.',
-    pesos: { costo: 0.25, experiencia: 0.35, disponibilidad: 0.15, historico: 0.25 }
+    pesos: { costo: 0.25, experiencia: 0.35, disponibilidad: 0.15, historico: 0.25 },
+    comparacionesRecomendadas: [1 / 2, 2, 1, 2, 2, 1 / 2]
   }
 };
 
@@ -147,11 +163,13 @@ export class EvaluacionService {
     try {
       const client = this.supabaseService?.getClient();
       if (!client) return;
+      const pesosAlIniciar = { ...this.pesosCategorias };
       const { data } = await client.from('categorias_servicio').select('id, pesos_ahp');
       if (data && Array.isArray(data)) {
         let huboCambios = false;
         data.forEach((row: { id: string; pesos_ahp: PesosEvaluacion | null }) => {
-          if (row.pesos_ahp && typeof row.pesos_ahp === 'object') {
+          if (this.pesosCategorias[row.id] === pesosAlIniciar[row.id] &&
+              row.pesos_ahp && typeof row.pesos_ahp === 'object') {
             this.pesosCategorias[row.id] = row.pesos_ahp;
             huboCambios = true;
           }
@@ -173,53 +191,73 @@ export class EvaluacionService {
   }
 
   getListaCategoriasConfigurables(): ConfiguracionCategoria[] {
-    return Object.values(CONFIGURACIONES_CATEGORIA_DEFECTO).map((cfg) => {
-      const personalizados = this.pesosCategorias[cfg.id];
+    return Object.values(CONFIGURACIONES_CATEGORIA_DEFECTO).map(({ id, nombre, icono, descripcion, pesos }) => {
       return {
-        ...cfg,
-        pesos: personalizados ? { ...personalizados } : { ...cfg.pesos }
+        id, nombre, icono, descripcion,
+        pesos: { ...(this.pesosCategorias[id] ?? pesos) }
       };
     });
   }
 
   getPesosDeCategoria(categoriaIdOrNombre?: string | null): PesosEvaluacion {
-    if (!categoriaIdOrNombre) return this.getPesos();
+    const id = this.resolverCategoria(categoriaIdOrNombre);
+    const pesos = id && (this.pesosCategorias[id] ?? CONFIGURACIONES_CATEGORIA_DEFECTO[id]?.pesos);
+    return pesos ? { ...pesos } : this.getPesos();
+  }
 
-    // 1. Coincidencia exacta por ID
-    if (this.pesosCategorias[categoriaIdOrNombre]) {
-      return { ...this.pesosCategorias[categoriaIdOrNombre] };
+  getPerfilAhpCategoria(categoriaIdOrNombre?: string | null, soloRecomendado = false): PerfilAhpCategoria | null {
+    const id = this.resolverCategoria(categoriaIdOrNombre);
+    if (!id) return null;
+    const guardadas = this.pesosCategorias[id]?.comparaciones_ahp;
+    if (!soloRecomendado && Array.isArray(guardadas)) {
+      const resultado = calcularAhp(guardadas);
+      if (resultado && resultado.cr <= LIMITE_CR_AHP) {
+        return { comparaciones: [...guardadas], resultado, recomendado: false };
+      }
     }
-    const def = CONFIGURACIONES_CATEGORIA_DEFECTO[categoriaIdOrNombre];
-    if (def) {
-      return { ...def.pesos };
+    const recomendadas = CONFIGURACIONES_CATEGORIA_DEFECTO[id]?.comparacionesRecomendadas;
+    const resultado = recomendadas && calcularAhp(recomendadas);
+    return recomendadas && resultado && resultado.cr <= LIMITE_CR_AHP
+      ? { comparaciones: [...recomendadas], resultado, recomendado: true }
+      : null;
+  }
+
+  getPesosParaNuevaLicitacion(categoriaId?: string | null, nombreCategoria?: string): PesosEvaluacion {
+    const perfil = this.getPerfilAhpCategoria(categoriaId) ?? this.getPerfilAhpCategoria(nombreCategoria);
+    return perfil ? pesosConMatriz(perfil.resultado, perfil.comparaciones) : this.getPesosDeCategoria(categoriaId);
+  }
+
+  private resolverCategoria(categoriaIdOrNombre?: string | null): string | undefined {
+    if (!categoriaIdOrNombre) return undefined;
+    if (this.pesosCategorias[categoriaIdOrNombre] || CONFIGURACIONES_CATEGORIA_DEFECTO[categoriaIdOrNombre]) {
+      return categoriaIdOrNombre;
     }
 
     // 2. Coincidencia por nombre o palabras clave
     const lower = categoriaIdOrNombre.toLowerCase();
     for (const [id, config] of Object.entries(CONFIGURACIONES_CATEGORIA_DEFECTO)) {
       if (config.nombre.toLowerCase().includes(lower) || lower.includes(config.nombre.toLowerCase())) {
-        return { ...(this.pesosCategorias[id] || config.pesos) };
+        return id;
       }
     }
 
     // Mapeo semántico de palabras clave hotel / resort
     if (lower.includes('cater') || lower.includes('alimento') || lower.includes('bebida') || lower.includes('evento') || lower.includes('a&b') || lower.includes('cocina')) {
-      return { ...(this.pesosCategorias['c0000000-0000-4000-8000-000000000004'] || CONFIGURACIONES_CATEGORIA_DEFECTO['c0000000-0000-4000-8000-000000000004'].pesos) };
+      return 'c0000000-0000-4000-8000-000000000004';
     }
     if (lower.includes('housekeeping') || lower.includes('limpieza') || lower.includes('blanco') || lower.includes('lavanderia') || lower.includes('amenidad') || lower.includes('detergente')) {
-      return { ...(this.pesosCategorias['c0000000-0000-4000-8000-000000000003'] || CONFIGURACIONES_CATEGORIA_DEFECTO['c0000000-0000-4000-8000-000000000003'].pesos) };
+      return 'c0000000-0000-4000-8000-000000000003';
     }
     if (lower.includes('mantenimiento') || lower.includes('ingenier') || lower.includes('piscina') || lower.includes('clima') || lower.includes('hvac') || lower.includes('bomba') || lower.includes('ascensor')) {
-      return { ...(this.pesosCategorias['c0000000-0000-4000-8000-000000000001'] || CONFIGURACIONES_CATEGORIA_DEFECTO['c0000000-0000-4000-8000-000000000001'].pesos) };
+      return 'c0000000-0000-4000-8000-000000000001';
     }
     if (lower.includes('tecnolog') || lower.includes('sistema') || lower.includes('software') || lower.includes('pms') || lower.includes('wifi') || lower.includes('red') || lower.includes('cctv')) {
-      return { ...(this.pesosCategorias['c0000000-0000-4000-8000-000000000005'] || CONFIGURACIONES_CATEGORIA_DEFECTO['c0000000-0000-4000-8000-000000000005'].pesos) };
+      return 'c0000000-0000-4000-8000-000000000005';
     }
     if (lower.includes('subcontrat') || lower.includes('seguridad') || lower.includes('vigilancia') || lower.includes('jardin') || lower.includes('portero') || lower.includes('outsourcing') || lower.includes('transporte')) {
-      return { ...(this.pesosCategorias['c0000000-0000-4000-8000-000000000002'] || CONFIGURACIONES_CATEGORIA_DEFECTO['c0000000-0000-4000-8000-000000000002'].pesos) };
+      return 'c0000000-0000-4000-8000-000000000002';
     }
-
-    return this.getPesos();
+    return undefined;
   }
 
   setPesosDeCategoria(categoriaId: string, nuevosPesos: PesosEvaluacion): void {

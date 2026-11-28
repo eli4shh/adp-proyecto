@@ -70,28 +70,22 @@
     <!-- MAIN PAGE -->
     <main class="cfg-page">
 
-      <!-- Breadcrumb -->
-      <div class="cfg-breadcrumb">
-        <span>MATRIZ DE DECISIÓN</span>
-        <span class="cfg-breadcrumb__sep">/</span>
-        <span class="cfg-breadcrumb__active">Parámetros Algorítmicos AHP</span>
-      </div>
-
       <!-- Title & Subtitle -->
-      <h1 class="cfg-title">Ponderación de Criterios por Categoría</h1>
+      <h1 class="cfg-title">Pesos de evaluación</h1>
       <p class="cfg-subtitle">
-        Compare la importancia de los criterios. La matriz determina las ponderaciones y su razón de consistencia.
+        Elige cuánto influye cada criterio al comparar las ofertas.
       </p>
 
       <!-- SELECTOR DE CATEGORÍA OPERATIVA (TABS) -->
       <div class="cfg-tabs-container">
-        <span class="cfg-tabs-label">SELECCIONE LA CATEGORÍA OPERATIVA A CONFIGURAR:</span>
+        <span class="cfg-tabs-label">Categoría de servicio</span>
         <div class="cfg-tabs-list">
           <button
             *ngFor="let cat of categoriasDisponibles"
             type="button"
             class="cfg-tab"
             [class.cfg-tab--active]="cat.id === categoriaSeleccionadaId"
+            [attr.aria-pressed]="cat.id === categoriaSeleccionadaId"
             (click)="seleccionarCategoria(cat.id)">
             <span class="cfg-tab__icon" [ngSwitch]="cat.icono">
               <!-- Alimentos y Bebidas -->
@@ -146,191 +140,89 @@
               <line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/>
               <line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/>
             </svg>
-            Ponderaciones para: <span class="cfg-cat-badge">{{ categoriaActual?.nombre }}</span>
+            <span class="cfg-cat-badge">{{ categoriaActual?.nombre }}</span>
           </div>
         </div>
 
-        <p class="cfg-cat-desc" *ngIf="categoriaActual?.descripcion">
-          {{ categoriaActual?.descripcion }}
-        </p>
+        @if (resultado; as calculo) {
+          @if (editando) {
+            <section class="cfg-ahp" aria-labelledby="cfg-editar-titulo">
+              <h2 id="cfg-editar-titulo">¿Qué importa más en cada par?</h2>
+              <div class="cfg-ahp__grid">
+                @for (par of pares; track $index; let indice = $index) {
+                  <label>
+                    <span>{{ nombresCortos[par[0]] }} o {{ nombresCortos[par[1]] | lowercase }}</span>
+                    <select [ngModel]="comparaciones[indice]" (ngModelChange)="actualizarComparacion(indice, $event)">
+                      @for (opcion of opcionesPorPar[indice]; track opcion.valor) {
+                        <option [ngValue]="opcion.valor">{{ opcion.texto }}</option>
+                      }
+                    </select>
+                  </label>
+                }
+              </div>
+            </section>
+          }
 
-        <section class="cfg-ahp">
-          <h2>Comparaciones por pares</h2>
-          <p>El valor 1 indica igualdad, 3 favorece al primer criterio y 1/3 favorece al segundo con la misma intensidad.</p>
-          <div class="cfg-ahp__grid">
-            @for (par of pares; track $index) {
-              <label>
-                {{ criterios[par[0]] }} frente a {{ criterios[par[1]] }}
-                <select
-                  [ngModel]="comparaciones[$index]"
-                  (ngModelChange)="actualizarComparacion($index, $event)">
-                  <option [ngValue]="null">Seleccionar comparación</option>
-                  @for (opcion of opciones; track opcion.valor) {
-                    <option [ngValue]="opcion.valor">{{ opcion.texto }}</option>
-                  }
-                </select>
-              </label>
-            }
-          </div>
-          @if (resultado; as calculo) {
+          <section class="cfg-ahp" aria-labelledby="cfg-pesos-titulo">
+            <h2 id="cfg-pesos-titulo">{{ editando ? 'Pesos calculados' : (recomendado ? 'Pesos recomendados' : 'Pesos guardados') }}</h2>
+            <dl class="cfg-criterios-list">
+              @for (criterio of criterios; track criterio) {
+                <div class="cfg-item">
+                  <dt>{{ criterio }}</dt>
+                  <dd>{{ calculo.pesos[pesosPorCriterio[$index]] * 100 | number:'1.2-2':'en-US' }} %</dd>
+                </div>
+              }
+            </dl>
             <p class="cfg-ahp__status" [class.cfg-ahp__status--error]="!esValido" role="status">
-              <strong>CR: {{ calculo.cr | number:'1.4-4':'en-US' }}</strong>
-              {{ esValido ? 'Cumple el límite de 0.10.' : 'Supera 0.10. Revisa las comparaciones para guardar.' }}
+              <strong>{{ esValido ? 'Prioridades verificadas' : 'Revisa tus prioridades para poder guardarlas' }}</strong>
             </p>
             <details class="cfg-ahp__matrix">
-              <summary>Ver matriz de comparaciones</summary>
-              <table aria-label="Matriz de comparaciones AHP">
-                <thead>
-                  <tr>
-                    <th scope="col">Criterio</th>
-                    @for (criterio of criterios; track criterio) {
-                      <th scope="col">{{ criterio }}</th>
-                    }
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (fila of calculo.matriz; track $index) {
+              <summary>Ver cálculo y matriz</summary>
+              <p class="cfg-ahp__medicion">
+                <strong>CR {{ calculo.cr | number:'1.4-4':'en-US' }}</strong>
+                <span>Máximo permitido 0.10</span>
+              </p>
+              <div class="cfg-ahp__tabla">
+                <table aria-label="Matriz de comparaciones AHP">
+                  <thead>
                     <tr>
-                      <th scope="row">{{ criterios[$index] }}</th>
-                      @for (valor of fila; track $index) {
-                        <td>{{ valor | number:'1.0-4':'en-US' }}</td>
+                      <th scope="col">Criterio</th>
+                      @for (criterio of nombresCortos; track criterio) {
+                        <th scope="col">{{ criterio }}</th>
                       }
                     </tr>
-                  }
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    @for (fila of calculo.matriz; track $index) {
+                      <tr>
+                        <th scope="row">{{ nombresCortos[$index] }}</th>
+                        @for (valor of fila; track $index) {
+                          <td>{{ valor | number:'1.0-4':'en-US' }}</td>
+                        }
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
             </details>
-          } @else {
-            <p role="status">Complete las seis comparaciones. Los porcentajes muestran la ponderación guardada.</p>
-          }
-        </section>
+          </section>
 
-        <div class="cfg-criterios-list">
-
-          <!-- 1. Costo Económico -->
-          <div class="cfg-item">
-            <div class="cfg-item__left">
-              <div class="cfg-item__icon cfg-item__icon--blue">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/>
-                </svg>
-              </div>
-              <div>
-                <div class="cfg-item__name">
-                  <span class="cfg-dot cfg-dot--blue"></span>
-                  Costo Económico
-                </div>
-                <div class="cfg-item__desc">Menor presupuesto cotizado recibe mayor puntaje</div>
-              </div>
-            </div>
-            <div class="cfg-item__right">
-              <div class="cfg-input-group">
-                <span class="cfg-ahp__peso">{{ pesosMostrados.costo * 100 | number:'1.0-2':'en-US' }} %</span>
-              </div>
-            </div>
+          <div class="cfg-actions">
+            <button type="button" class="cfg-btn cfg-btn--primary" (click)="guardar()" [disabled]="!esValido">
+              {{ editando ? 'Aplicar prioridades' : 'Usar estos pesos' }}
+            </button>
+            @if (editando) {
+              <button type="button" class="cfg-btn cfg-btn--ghost" (click)="cancelarEdicion()">Cancelar</button>
+            } @else {
+              <button type="button" class="cfg-btn cfg-btn--ghost" (click)="editarPrioridades()">Cambiar prioridades</button>
+              @if (!recomendado) {
+                <button type="button" class="cfg-btn cfg-btn--ghost" (click)="mostrarRecomendados()">Ver pesos recomendados</button>
+              }
+            }
           </div>
-
-          <!-- 2. Experiencia y Certificaciones -->
-          <div class="cfg-item">
-            <div class="cfg-item__left">
-              <div class="cfg-item__icon cfg-item__icon--green">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-                </svg>
-              </div>
-              <div>
-                <div class="cfg-item__name">
-                  <span class="cfg-dot cfg-dot--green"></span>
-                  Experiencia y Certificaciones
-                </div>
-                <div class="cfg-item__desc">Años comprobados de servicio en el rubro hotelero</div>
-              </div>
-            </div>
-            <div class="cfg-item__right">
-              <div class="cfg-input-group">
-                <span class="cfg-ahp__peso">{{ pesosMostrados.experiencia * 100 | number:'1.0-2':'en-US' }} %</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- 3. Tiempo de Disponibilidad -->
-          <div class="cfg-item">
-            <div class="cfg-item__left">
-              <div class="cfg-item__icon cfg-item__icon--amber">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
-                </svg>
-              </div>
-              <div>
-                <div class="cfg-item__name">
-                  <span class="cfg-dot cfg-dot--amber"></span>
-                  Plazo de ejecución
-                </div>
-                <div class="cfg-item__desc">Capacidad de respuesta inmediata y días de entrega</div>
-              </div>
-            </div>
-            <div class="cfg-item__right">
-              <div class="cfg-input-group">
-                <span class="cfg-ahp__peso">{{ pesosMostrados.disponibilidad * 100 | number:'1.0-2':'en-US' }} %</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- 4. Récord Histórico de Cumplimiento -->
-          <div class="cfg-item">
-            <div class="cfg-item__left">
-              <div class="cfg-item__icon cfg-item__icon--purple">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
-                </svg>
-              </div>
-              <div>
-                <div class="cfg-item__name">
-                  <span class="cfg-dot cfg-dot--purple"></span>
-                  Récord Histórico de Cumplimiento
-                </div>
-                <div class="cfg-item__desc">Evaluación acumulada en contratos y licitaciones previas</div>
-              </div>
-            </div>
-            <div class="cfg-item__right">
-              <div class="cfg-input-group">
-                <span class="cfg-ahp__peso">{{ pesosMostrados.historico * 100 | number:'1.0-2':'en-US' }} %</span>
-              </div>
-            </div>
-          </div>
-
-        </div>
-
-        <!-- BARRA PROPORCIONAL MULTICOLOR -->
-        <div class="cfg-bar-section">
-          <div class="cfg-bar-header">
-            <span class="cfg-bar-label">COMPOSICIÓN PROPORCIONAL</span>
-          </div>
-
-          <div class="cfg-multi-bar">
-            <div class="cfg-multi-segment cfg-multi-segment--blue" [style.width.%]="pesosMostrados.costo * 100"></div>
-            <div class="cfg-multi-segment cfg-multi-segment--green" [style.width.%]="pesosMostrados.experiencia * 100"></div>
-            <div class="cfg-multi-segment cfg-multi-segment--amber" [style.width.%]="pesosMostrados.disponibilidad * 100"></div>
-            <div class="cfg-multi-segment cfg-multi-segment--purple" [style.width.%]="pesosMostrados.historico * 100"></div>
-          </div>
-
-        </div>
-
-        <!-- ACCIONES -->
-        <div class="cfg-actions">
-          <button type="button" class="cfg-btn cfg-btn--ghost" (click)="restablecer()">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>
-            </svg>
-            Restablecer Valores Recomendados
-          </button>
-          <button type="button" class="cfg-btn cfg-btn--primary" (click)="guardar()" [disabled]="!esValido">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="20 6 9 17 4 12"/>
-            </svg>
-            Guardar Nueva Configuración
-          </button>
-        </div>
+        } @else {
+          <p role="status">No hay una configuración de prioridades disponible para esta categoría.</p>
+        }
 
       </div>
 
@@ -342,7 +234,7 @@
           </svg>
           <span>Cada licitación conserva la matriz y los pesos que tenía al publicarse.</span>
         </div>
-        <a class="cfg-footer-link" routerLink="/evaluacion">VER MODELO MATEMÁTICO →</a>
+        <a class="cfg-footer-link" routerLink="/evaluacion">Ir a Evaluación →</a>
       </div>
 
     </main>

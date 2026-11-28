@@ -5,7 +5,7 @@ import { Subscription } from 'rxjs';
 import Swal from 'sweetalert2';
 import { ServiciosExternosService } from '../../services/servicios-externos.service';
 import { EvaluacionService, PesosEvaluacion, PESOS_POR_DEFECTO } from '../../services/evaluacion.service';
-import { mostrarCr } from '../../services/ahp';
+import { crRegistrado, LIMITE_CR_AHP } from '../../services/ahp';
 import {
   CategoriaServicio,
   NuevaSolicitudPayload,
@@ -63,7 +63,7 @@ export class NuevaLicitacionComponent implements OnInit, OnDestroy {
     this.suscripciones.push(
       this.servicios.listarCategorias().subscribe((cats) => {
         this.categorias = cats;
-        this.cdr.markForCheck();
+        this.actualizarPesosCategoria(this.form.get('categoria_id')?.value);
       })
     );
 
@@ -88,29 +88,31 @@ export class NuevaLicitacionComponent implements OnInit, OnDestroy {
     this.suscripciones.forEach((s) => s.unsubscribe());
   }
 
-  actualizarPesosCategoria(catIdOrNombre?: string | null) {
-    this.pesosActivos = this.evaluacionService.getPesosDeCategoria(catIdOrNombre);
+  actualizarPesosCategoria(categoriaId?: string | null) {
+    const categoria = this.categorias.find((item) => item.id === categoriaId);
+    this.pesosActivos = this.evaluacionService.getPesosParaNuevaLicitacion(categoriaId, categoria?.nombre);
     this.cdr.markForCheck();
   }
 
   get pesoCosto(): number {
-    return Math.round(this.pesosActivos.costo * 100);
+    return this.pesosActivos.costo * 100;
   }
 
   get pesoExperiencia(): number {
-    return Math.round(this.pesosActivos.experiencia * 100);
+    return this.pesosActivos.experiencia * 100;
   }
 
   get pesoDisponibilidad(): number {
-    return Math.round(this.pesosActivos.disponibilidad * 100);
+    return this.pesosActivos.disponibilidad * 100;
   }
 
   get pesoHistorico(): number {
-    return Math.round(this.pesosActivos.historico * 100);
+    return this.pesosActivos.historico * 100;
   }
 
-  get textoCr(): string {
-    return mostrarCr(this.pesosActivos);
+  get prioridadesVerificadas(): boolean {
+    const cr = crRegistrado(this.pesosActivos);
+    return cr !== null && cr <= LIMITE_CR_AHP;
   }
 
   get nombreCategoriaSeleccionada(): string {

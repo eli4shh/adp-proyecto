@@ -22,12 +22,6 @@ export interface ResultadoAhp {
 const INTENSIDADES = [2, 3, 4, 5, 6, 7, 8, 9];
 const ESCALA_SAATY = new Set([1, ...INTENSIDADES, ...INTENSIDADES.map((n) => 1 / n)]);
 
-export const OPCIONES_AHP = [
-  ...[...INTENSIDADES].reverse().map((n) => ({ valor: 1 / n, texto: `1/${n} · favorece el segundo` })),
-  { valor: 1, texto: '1 · misma importancia' },
-  ...INTENSIDADES.map((n) => ({ valor: n, texto: `${n} · favorece el primero` }))
-];
-
 export function calcularAhp(comparaciones: readonly (number | null)[]): ResultadoAhp | null {
   if (comparaciones.length !== PARES_AHP.length ||
       !PARES_AHP.every((_, i) => comparaciones[i] !== null && ESCALA_SAATY.has(comparaciones[i]!))) {
@@ -60,6 +54,10 @@ export function calcularAhp(comparaciones: readonly (number | null)[]): Resultad
   const [costo, experiencia, disponibilidad, historico] = vector;
   const cr = Math.max(0, (lambda - n) / ((n - 1) * 0.90));
   return { matriz, pesos: { costo, experiencia, disponibilidad, historico }, cr };
+}
+
+export function pesosConMatriz(resultado: ResultadoAhp, comparaciones: readonly number[]): PesosEvaluacion {
+  return { ...resultado.pesos, comparaciones_ahp: [...comparaciones], cr_ahp: resultado.cr };
 }
 
 export function crRegistrado(pesos?: PesosEvaluacion | null): number | null {

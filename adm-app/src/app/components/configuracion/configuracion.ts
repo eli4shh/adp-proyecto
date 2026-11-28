@@ -1,4 +1,5 @@
 import { Component, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -7,17 +8,32 @@ import type { User } from '@supabase/supabase-js';
 import { AuthService } from '../../core/services/auth.service';
 import {
   EvaluacionService,
-  PesosEvaluacion,
   ConfiguracionCategoria
 } from '../../services/evaluacion.service';
 import {
   calcularAhp,
   CRITERIOS_AHP,
   LIMITE_CR_AHP,
-  OPCIONES_AHP,
   PARES_AHP,
+  pesosConMatriz,
   ResultadoAhp
 } from '../../services/ahp';
+
+const NOMBRES_COMPARACION = ['El costo', 'La experiencia', 'El plazo', 'El historial'];
+const INTENSIDADES_VISIBLES = [[2, 'un poco'], [3, 'algo'], [4, 'bastante'], [7, 'mucho']] as const;
+
+function opcionesDeComparacion(primero: string, segundo: string, valorGuardado: number) {
+  const opciones = [
+    ...INTENSIDADES_VISIBLES.map(([valor, grado]) => ({ valor, texto: `${primero} importa ${grado} más` })),
+    { valor: 1, texto: 'Ambos importan igual' },
+    ...INTENSIDADES_VISIBLES.map(([valor, grado]) => ({ valor: 1 / valor, texto: `${segundo} importa ${grado} más` }))
+  ];
+  if (!opciones.some((opcion) => opcion.valor === valorGuardado)) {
+    const preferido = valorGuardado > 1 ? primero : segundo;
+    opciones.push({ valor: valorGuardado, texto: `${preferido} importa más (preferencia guardada)` });
+  }
+  return opciones;
+}
 
 @Component({
   selector: 'app-configuracion',
@@ -31,27 +47,30 @@ export class ConfiguracionComponent implements OnInit {
   categoriaSeleccionadaId = 'c0000000-0000-4000-8000-000000000004';
 
   readonly criterios = CRITERIOS_AHP;
+  readonly pesosPorCriterio = ['costo', 'experiencia', 'disponibilidad', 'historico'] as const;
   readonly pares = PARES_AHP;
-  readonly opciones = OPCIONES_AHP;
-  comparaciones: (number | null)[] = this.pares.map(() => null);
+  readonly nombresCortos = ['Costo', 'Experiencia', 'Plazo', 'Historial'];
+  opcionesPorPar: ReturnType<typeof opcionesDeComparacion>[] = [];
+  comparaciones: number[] = [];
   resultado: ResultadoAhp | null = null;
-  private pesosGuardados: PesosEvaluacion = {
-    costo: 0.25, experiencia: 0.20, disponibilidad: 0.30, historico: 0.25
-  };
-
-  guardadoExitoso = false;
+  editando = false;
+  recomendado = false;
 
   constructor(
     private evaluacionService: EvaluacionService,
     private auth: AuthService,
     private router: Router
-  ) {}
+  ) {
+    this.evaluacionService.cambioPesos$.pipe(takeUntilDestroyed()).subscribe(() => {
+      if (!this.editando) this.cargarPerfil();
+    });
+  }
 
   ngOnInit() {
     this.categoriasDisponibles = this.evaluacionService.getListaCategoriasConfigurables();
     if (this.categoriasDisponibles.length > 0) {
       this.categoriaSeleccionadaId = this.categoriasDisponibles[0].id;
-      this.cargarPesosDeCategoria(this.categoriaSeleccionadaId);
+      this.cargarPerfil();
     }
   }
 
@@ -60,64 +79,53 @@ export class ConfiguracionComponent implements OnInit {
   }
 
   seleccionarCategoria(id: string) {
+    if (id === this.categoriaSeleccionadaId) return;
     this.categoriaSeleccionadaId = id;
-    this.cargarPesosDeCategoria(id);
+    this.cancelarEdicion();
   }
 
-  cargarPesosDeCategoria(id: string) {
-    this.pesosGuardados = this.evaluacionService.getPesosDeCategoria(id);
-    const guardadas = this.pesosGuardados.comparaciones_ahp;
-    this.resultado = Array.isArray(guardadas) ? calcularAhp(guardadas) : null;
-    this.comparaciones = this.resultado && guardadas ? [...guardadas] : this.pares.map(() => null);
-    this.guardadoExitoso = false;
+  private cargarPerfil(soloRecomendado = false): void {
+    const perfil = this.evaluacionService.getPerfilAhpCategoria(this.categoriaSeleccionadaId, soloRecomendado);
+    this.resultado = perfil?.resultado ?? null;
+    this.recomendado = perfil?.recomendado ?? false;
+    this.comparaciones = perfil ? [...perfil.comparaciones] : [];
+    this.opcionesPorPar = perfil ? this.pares.map(([primero, segundo], indice) =>
+      opcionesDeComparacion(NOMBRES_COMPARACION[primero], NOMBRES_COMPARACION[segundo], this.comparaciones[indice])
+    ) : [];
   }
 
-  actualizarComparacion(indice: number, valor: number | null): void {
+  editarPrioridades(): void {
+    this.editando = true;
+  }
+
+  cancelarEdicion(): void {
+    this.editando = false;
+    this.cargarPerfil();
+  }
+
+  mostrarRecomendados(): void {
+    this.cargarPerfil(true);
+  }
+
+  actualizarComparacion(indice: number, valor: number): void {
     this.comparaciones[indice] = valor;
     this.resultado = calcularAhp(this.comparaciones);
-    this.guardadoExitoso = false;
-  }
-
-  get pesosMostrados(): PesosEvaluacion {
-    return this.resultado?.pesos ?? this.pesosGuardados;
   }
 
   get esValido(): boolean {
     return this.resultado !== null && this.resultado.cr <= LIMITE_CR_AHP;
   }
 
-  restablecer() {
-    this.evaluacionService.restablecerPesosCategoria(this.categoriaSeleccionadaId);
-    this.cargarPesosDeCategoria(this.categoriaSeleccionadaId);
-    this.categoriasDisponibles = this.evaluacionService.getListaCategoriasConfigurables();
-
-    Swal.fire({
-      icon: 'info',
-      title: 'Valores restablecidos',
-      text: `Se aplicaron las ponderaciones recomendadas para "${this.categoriaActual?.nombre}".`,
-      timer: 1600,
-      showConfirmButton: false
-    });
-  }
-
   guardar() {
     if (!this.resultado || !this.esValido) return;
-    const nuevosPesos: PesosEvaluacion = {
-      ...this.resultado.pesos,
-      comparaciones_ahp: this.comparaciones.filter((valor): valor is number => valor !== null),
-      cr_ahp: this.resultado.cr
-    };
-
+    const nuevosPesos = pesosConMatriz(this.resultado, this.comparaciones);
+    this.editando = false;
     this.evaluacionService.setPesosDeCategoria(this.categoriaSeleccionadaId, nuevosPesos);
-    this.pesosGuardados = nuevosPesos;
-    this.categoriasDisponibles = this.evaluacionService.getListaCategoriasConfigurables();
-    this.guardadoExitoso = true;
-    setTimeout(() => (this.guardadoExitoso = false), 4000);
 
     Swal.fire({
       icon: 'success',
       title: 'Configuración guardada',
-      text: `Se guardó el CR ${this.resultado.cr.toFixed(4)} y los pesos para las próximas licitaciones de "${this.categoriaActual?.nombre}".`,
+      text: `Los pesos se usarán en las próximas licitaciones de ${this.categoriaActual?.nombre}.`,
       timer: 2200,
       showConfirmButton: false
     });
