@@ -307,7 +307,7 @@
                   class="rf-input rf-input--has-icon rf-mono" placeholder="8" />
               </div>
               <span class="rf-hint">
-                {{ f['anios_experiencia'].value || 8 }} años de experiencia en sector hotelero/industrial
+                {{ f['anios_experiencia'].value ?? 0 }} años de experiencia en el rubro
               </span>
             </div>
           </div>
@@ -391,21 +391,26 @@
                   <polyline points="9 13 12 10 15 13"/>
                 </svg>
               </div>
-              <h4 class="rf-upload-title">Arrastre aquí su expediente técnico y propuesta en PDF</h4>
-              <p class="rf-upload-sub">Archivos PDF firmados digitalmente (Capacidad máxima 10 MB)</p>
+              <h4 class="rf-upload-title">Arrastre aquí su expediente técnico y propuestas en PDF</h4>
+              <p class="rf-upload-sub">
+                Hasta {{ maxArchivos }} documentos PDF (Capacidad máxima total: 10 MB)
+                <span *ngIf="archivosAdjuntos.length > 0">
+                  · <b>{{ archivosAdjuntos.length }}/{{ maxArchivos }}</b> ({{ totalTamanoTexto }} / 10 MB)
+                </span>
+              </p>
               
-              <label class="rf-upload-btn" for="archivo-postulacion-input">
+              <label class="rf-upload-btn" for="archivo-postulacion-input" *ngIf="archivosAdjuntos.length < maxArchivos">
                 Examinar Archivo Local
-                <input id="archivo-postulacion-input" type="file" (change)="onArchivoSeleccionado($event)" accept="application/pdf" style="display:none;" />
+                <input id="archivo-postulacion-input" type="file" multiple (change)="onArchivoSeleccionado($event)" accept="application/pdf" style="display:none;" />
               </label>
             </div>
 
-            <span class="rf-error" *ngIf="f['archivo_url'].invalid && f['archivo_url'].touched && !nombreArchivo">
-              Debe adjuntar obligatoriamente el expediente técnico y cotización desagregada en PDF.
+            <span class="rf-error" *ngIf="f['archivo_url'].invalid && f['archivo_url'].touched && archivosAdjuntos.length === 0">
+              Debe adjuntar al menos un expediente técnico en PDF (máximo {{ maxArchivos }} archivos y 10 MB en total).
             </span>
 
-            <!-- FICHA ARCHIVO ADJUNTO VERIFICADO (SOLO SE MUESTRA SI HAY ARCHIVO CARGADO) -->
-            <div class="rf-file-preview" *ngIf="nombreArchivo">
+            <!-- FICHAS DE ARCHIVOS ADJUNTOS VERIFICADOS -->
+            <div class="rf-file-preview" *ngFor="let adj of archivosAdjuntos; let i = index">
               <div class="rf-file-preview__left">
                 <div class="rf-pdf-icon">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -415,7 +420,7 @@
                 </div>
                 <div>
                   <div class="rf-file-name">
-                    {{ nombreArchivo }}
+                    {{ adj.nombre }}
                     <span class="rf-verified-badge">
                       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                         <polyline points="20 6 9 17 4 12"/>
@@ -423,17 +428,17 @@
                       Verificado
                     </span>
                   </div>
-                  <div class="rf-file-meta">{{ tamanoArchivo || '3.4 MB' }} · Hash SHA-256 Validado</div>
+                  <div class="rf-file-meta">{{ adj.tamanoTexto }} · Documento {{ i + 1 }} de {{ archivosAdjuntos.length }}</div>
                 </div>
               </div>
               <div class="rf-file-preview__actions">
-                <button type="button" class="rf-icon-btn" title="Ver documento" (click)="verArchivo()">
+                <button type="button" class="rf-icon-btn" title="Ver documento" (click)="verArchivo(i)">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
                     <circle cx="12" cy="12" r="3"/>
                   </svg>
                 </button>
-                <button type="button" class="rf-icon-btn" title="Eliminar archivo" (click)="eliminarArchivo()">
+                <button type="button" class="rf-icon-btn" title="Eliminar archivo" (click)="eliminarArchivo(i)">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
                   </svg>

@@ -13,6 +13,13 @@ import { CategoriaServicio, SolicitudCotizacion } from '../../interfaces/servici
  * Permite a empresas externas elegir una solicitud abierta, registrar su ficha
  * (RUC, razón social, contacto) y enviar su propuesta económica/técnica.
  */
+interface ArchivoAdjunto {
+  nombre: string;
+  tamanoBytes: number;
+  tamanoTexto: string;
+  base64: string;
+}
+
 @Component({
   selector: 'app-postulacion',
   standalone: true,
@@ -21,13 +28,14 @@ import { CategoriaServicio, SolicitudCotizacion } from '../../interfaces/servici
   styleUrls: ['./reserva-form.css']
 })
 export class ReservaFormComponent implements OnInit, OnDestroy {
+  readonly maxArchivos = 3;
+  readonly maxTotalBytes = 10 * 1024 * 1024;
+
   solicitudes: SolicitudCotizacion[] = [];
   categorias: CategoriaServicio[] = [];
   cargando = true;
   enviando = false;
-  archivoBase64: string | null = null;
-  nombreArchivo: string | null = null;
-  tamanoArchivo: string | null = null;
+  archivosAdjuntos: ArchivoAdjunto[] = [];
   form!: FormGroup;
 
   // Estado de validación OpenRUC / SUNAT
@@ -233,61 +241,90 @@ export class ReservaFormComponent implements OnInit, OnDestroy {
     return this.categorias.find((c) => c.id === id)?.nombre ?? '—';
   }
 
+  get totalBytesAdjuntos(): number {
+    return this.archivosAdjuntos.reduce((acc, a) => acc + a.tamanoBytes, 0);
+  }
+
+  get totalTamanoTexto(): string {
+    const bytes = this.totalBytesAdjuntos;
+    const mb = bytes / (1024 * 1024);
+    return mb < 1 ? `${Math.round(bytes / 1024)} KB` : `${mb.toFixed(2)} MB`;
+  }
+
   onArchivoSeleccionado(event: Event) {
     const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    if (file) {
-      this.procesarArchivo(file);
+    if (input.files && input.files.length > 0) {
+      this.procesarArchivos(Array.from(input.files));
+      input.value = '';
     }
   }
 
   onArchivoSoltado(event: DragEvent) {
     event.preventDefault();
-    const file = event.dataTransfer?.files?.[0];
-    if (file) {
-      this.procesarArchivo(file);
+    if (event.dataTransfer?.files && event.dataTransfer.files.length > 0) {
+      this.procesarArchivos(Array.from(event.dataTransfer.files));
     }
   }
 
-  private procesarArchivo(file: File) {
-    if (!file.type.startsWith('application/pdf') && !file.type.startsWith('image/')) {
-      Swal.fire('Atención', 'Adjunta un PDF o una imagen (JPG/PNG).', 'warning');
-      return;
-    }
-    if (file.size > 10 * 1024 * 1024) {
-      Swal.fire('Atención', 'El archivo supera los 10 MB permitidos.', 'warning');
-      return;
-    }
+  private procesarArchivos(files: File[]) {
+    for (const file of files) {
+      if (this.archivosAdjuntos.length >= this.maxArchivos) {
+        Swal.fire('Límite alcanzado', `Solo puedes adjuntar hasta ${this.maxArchivos} documentos PDF.`, 'warning');
+        break;
+      }
+      const esPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+      if (!esPdf) {
+        Swal.fire('Formato inválido', `"${file.name}" no es un archivo PDF válido.`, 'warning');
+        continue;
+      }
+      if (this.totalBytesAdjuntos + file.size > this.maxTotalBytes) {
+        Swal.fire('Peso máximo excedido', 'El peso total de los documentos adjuntos no debe superar los 10 MB.', 'warning');
+        break;
+      }
 
-    this.nombreArchivo = file.name;
-    const mb = file.size / (1024 * 1024);
-    this.tamanoArchivo = mb < 1 ? `${Math.round(file.size / 1024)} KB` : `${mb.toFixed(1)} MB`;
+      const mb = file.size / (1024 * 1024);
+      const tamanoTexto = mb < 1 ? `${Math.max(1, Math.round(file.size / 1024))} KB` : `${mb.toFixed(2)} MB`;
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      this.archivoBase64 = reader.result as string;
-      this.form.patchValue({ archivo_url: this.nombreArchivo });
-    };
-    reader.readAsDataURL(file);
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (this.archivosAdjuntos.length >= this.maxArchivos) return;
+        if (this.totalBytesAdjuntos + file.size > this.maxTotalBytes) return;
+        this.archivosAdjuntos.push({
+          nombre: file.name,
+          tamanoBytes: file.size,
+          tamanoTexto,
+          base64: reader.result as string
+        });
+        this.sincronizarControlArchivos();
+      };
+      reader.readAsDataURL(file);
+    }
   }
 
-  eliminarArchivo() {
-    this.nombreArchivo = null;
-    this.archivoBase64 = null;
-    this.tamanoArchivo = null;
-    this.form.patchValue({ archivo_url: '' });
+  private sincronizarControlArchivos() {
+    this.form.patchValue({
+      archivo_url: this.archivosAdjuntos.map((a) => a.nombre).join(', ')
+    });
+    this.form.get('archivo_url')?.markAsTouched();
   }
 
-  verArchivo() {
-    if (this.archivoBase64) {
+  eliminarArchivo(indice: number) {
+    this.archivosAdjuntos.splice(indice, 1);
+    this.sincronizarControlArchivos();
+  }
+
+  verArchivo(indice: number) {
+    const adj = this.archivosAdjuntos[indice];
+    if (!adj) return;
+    if (adj.base64) {
       const win = window.open();
       if (win) {
         win.document.write(
-          `<iframe src="${this.archivoBase64}" frameborder="0" style="border:0; top:0; left:0; bottom:0; right:0; width:100%; height:100%;" allowfullscreen></iframe>`
+          `<iframe src="${adj.base64}" frameborder="0" style="border:0; top:0; left:0; bottom:0; right:0; width:100%; height:100%;" allowfullscreen></iframe>`
         );
       }
     } else {
-      Swal.fire('Documento adjunto', `Archivo: ${this.nombreArchivo}`, 'info');
+      Swal.fire('Documento adjunto', `Archivo: ${adj.nombre}`, 'info');
     }
   }
 
@@ -317,12 +354,17 @@ export class ReservaFormComponent implements OnInit, OnDestroy {
       return;
     }
 
-    if (!this.archivoBase64 && !this.form.get('archivo_url')?.value) {
+    if (this.archivosAdjuntos.length === 0) {
       Swal.fire({
         icon: 'warning',
         title: 'Expediente técnico obligatorio',
-        text: 'Debe adjuntar obligatoriamente el expediente técnico y propuesta en PDF para completar su postulación.'
+        text: 'Debe adjuntar al menos un documento PDF para completar su postulación.'
       });
+      return;
+    }
+
+    if (this.totalBytesAdjuntos > this.maxTotalBytes) {
+      Swal.fire('Peso máximo excedido', 'El total de documentos adjuntos supera los 10 MB permitidos.', 'warning');
       return;
     }
 
@@ -337,6 +379,13 @@ export class ReservaFormComponent implements OnInit, OnDestroy {
 
     const aniosExp = Number(v.anios_experiencia) || 0;
     const califHistorica = Number(Math.min(5.0, Math.max(3.5, 3.5 + aniosExp * 0.25)).toFixed(1));
+    const archivoSerializado = this.archivosAdjuntos.length === 1
+      ? this.archivosAdjuntos[0].base64
+      : JSON.stringify(this.archivosAdjuntos.map((a) => ({
+          nombre: a.nombre,
+          tamano: a.tamanoTexto,
+          data: a.base64
+        })));
 
     this.servicios
       .enviarPostulacion({
@@ -354,7 +403,7 @@ export class ReservaFormComponent implements OnInit, OnDestroy {
           monto_cotizado: Number(v.monto_cotizado),
           tiempo_entrega_dias: Number(v.tiempo_entrega_dias),
           propuesta_tecnica: v.propuesta_tecnica,
-          archivo_url: this.archivoBase64 ?? (v.archivo_url || null)
+          archivo_url: archivoSerializado
         }
       })
       .subscribe({
@@ -385,9 +434,7 @@ export class ReservaFormComponent implements OnInit, OnDestroy {
               archivo_url: '',
               declaracion_integridad: false
             });
-            this.archivoBase64 = null;
-            this.nombreArchivo = null;
-            this.tamanoArchivo = null;
+            this.archivosAdjuntos = [];
           });
         },
         error: () => {

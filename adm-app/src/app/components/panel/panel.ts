@@ -393,11 +393,47 @@ export class PanelComponent implements OnInit, OnDestroy {
     });
   }
 
+  private extraerAdjuntos(archivoUrl: string | null | undefined): { nombre: string; data: string }[] {
+    if (!archivoUrl) return [];
+    const raw = archivoUrl.trim();
+    if (raw.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          return parsed
+            .filter((item) => item && typeof item.data === 'string')
+            .map((item, idx) => ({
+              nombre: typeof item.nombre === 'string' ? item.nombre : `Documento_${idx + 1}.pdf`,
+              data: item.data
+            }));
+        }
+      } catch {}
+    }
+    const nombre = !raw.startsWith('data:')
+      ? raw.split('/').pop() || 'Expediente_Tecnico_Digital.pdf'
+      : 'Documento_Adjunto_Postor.pdf';
+    return [{ nombre, data: raw }];
+  }
+
   verExpediente(p: PropuestaCotizacion) {
     const monto = Number(p.monto_cotizado).toLocaleString('es-PE', { minimumFractionDigits: 2 });
-    const nombreDoc = (p.archivo_url && !p.archivo_url.startsWith('data:'))
-      ? p.archivo_url.split('/').pop() || 'Expediente_Tecnico_Digital.pdf'
-      : (p.archivo_url?.startsWith('data:') ? 'Documento_Adjunto_Postor.pdf' : 'Expediente_Tecnico_Digital.pdf');
+    const adjuntos = this.extraerAdjuntos(p.archivo_url);
+    const listaHtml = adjuntos.length > 0
+      ? adjuntos.map((adj, idx) => `
+          <div style="margin-top:0.5rem;padding:0.6rem 0.8rem;background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <div style="display:flex;align-items:center;gap:6px;font-size:0.8rem;color:#1e40af;min-width:0;">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <polyline points="14 2 14 8 20 8"/>
+              </svg>
+              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><b>${adj.nombre}</b></span>
+            </div>
+            <button data-adj-idx="${idx}" type="button" class="btn-ver-adjunto-item" style="background:#2563eb;color:#ffffff;border:none;border-radius:4px;padding:5px 12px;font-size:0.75rem;font-weight:600;cursor:pointer;flex-shrink:0;">
+              Ver PDF
+            </button>
+          </div>
+        `).join('')
+      : `<div style="margin-top:0.75rem;padding:0.6rem 0.8rem;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;font-size:0.8rem;color:#64748b;">Sin documentos adjuntos.</div>`;
 
     Swal.fire({
       title: `<span style="font-size:1.15rem;font-weight:700;color:#0f172a;">Expediente Técnico del Proveedor</span>`,
@@ -414,50 +450,42 @@ export class PanelComponent implements OnInit, OnDestroy {
           <p style="background:#f8fafc;padding:0.65rem 0.85rem;border-radius:6px;border:1px solid #e2e8f0;font-size:0.82rem;color:#475569;margin-bottom:0.5rem;">
             ${p.propuesta_tecnica || 'Plan de trabajo técnico homologado según bases del pliego con repuestos originales y personal calificado.'}
           </p>
-          <div style="margin-top:0.75rem;padding:0.6rem 0.8rem;background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;display:flex;align-items:center;justify-content:space-between;">
-            <div style="display:flex;align-items:center;gap:6px;font-size:0.8rem;color:#1e40af;">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                <polyline points="14 2 14 8 20 8"/>
-              </svg>
-              <span>Archivo adjunto: <b>${nombreDoc}</b></span>
-            </div>
-            <button id="btn-ver-adjunto" type="button" style="background:#2563eb;color:#ffffff;border:none;border-radius:4px;padding:5px 12px;font-size:0.75rem;font-weight:600;cursor:pointer;">
-              Ver archivo adjunto
-            </button>
-          </div>
+          ${listaHtml}
         </div>
       `,
       showCancelButton: true,
       cancelButtonText: 'Cerrar',
       cancelButtonColor: '#64748b',
-      confirmButtonText: 'Abrir Documento Adjunto',
+      showConfirmButton: adjuntos.length > 0,
+      confirmButtonText: adjuntos.length > 1 ? 'Abrir Primer Documento' : 'Abrir Documento Adjunto',
       confirmButtonColor: '#2563eb',
       didOpen: () => {
-        const btn = document.getElementById('btn-ver-adjunto');
-        if (btn) {
+        document.querySelectorAll('.btn-ver-adjunto-item').forEach((btn) => {
           btn.addEventListener('click', () => {
+            const idx = Number((btn as HTMLElement).getAttribute('data-adj-idx')) || 0;
             Swal.close();
-            this.visualizarArchivoAdjunto(p);
+            this.visualizarArchivoAdjunto(p, idx);
           });
-        }
+        });
       }
     }).then((res) => {
       if (res.isConfirmed) {
-        this.visualizarArchivoAdjunto(p);
+        this.visualizarArchivoAdjunto(p, 0);
       }
     });
   }
 
-  visualizarArchivoAdjunto(p: PropuestaCotizacion) {
+  visualizarArchivoAdjunto(p: PropuestaCotizacion, indice = 0) {
     const razon = p.proveedor?.razon_social ?? 'Proveedor';
+    const adjuntos = this.extraerAdjuntos(p.archivo_url);
+    const adj = adjuntos[indice] ?? adjuntos[0];
 
-    if (p.archivo_url && (p.archivo_url.startsWith('data:') || p.archivo_url.startsWith('http'))) {
+    if (adj && (adj.data.startsWith('data:') || adj.data.startsWith('http'))) {
       Swal.fire({
-        title: `Documento Técnico: ${razon}`,
+        title: `${adj.nombre} — ${razon}`,
         html: `
           <div style="width: 100%; height: 500px; max-height: 70vh; margin-top: 10px;">
-            <iframe src="${p.archivo_url}" style="width: 100%; height: 100%; border: 1px solid #cbd5e1; border-radius: 8px;"></iframe>
+            <iframe src="${adj.data}" style="width: 100%; height: 100%; border: 1px solid #cbd5e1; border-radius: 8px;"></iframe>
           </div>
         `,
         width: '800px',
